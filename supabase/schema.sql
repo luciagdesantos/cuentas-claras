@@ -113,6 +113,10 @@ create table if not exists public.invites (
   revoked    boolean not null default false
 );
 
+-- (añadido) marca de "categoría cambiada a mano" para no reclasificar esos gastos
+alter table public.expenses add column if not exists cat_manual boolean not null default false;
+alter table public.personal add column if not exists cat_manual boolean not null default false;
+
 create index if not exists expenses_group_idx on public.expenses(group_id);
 create index if not exists personal_owner_idx on public.personal(owner);
 create index if not exists members_person_idx on public.group_members(person_id);

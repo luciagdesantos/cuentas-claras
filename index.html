@@ -566,8 +566,8 @@ function settle(b){
 const TABLES={
   groups:{pk:['id'],ins:['id','name','created_by'],upd:['name']},
   concepts:{pk:['id'],ins:['id','group_id','name'],upd:['name']},
-  expenses:{pk:['id'],ins:['id','group_id','concept_id','kind','descr','amount','payer','to_person','date','mode','shares','hidden','cat','src','created_by'],upd:['concept_id','kind','descr','amount','payer','to_person','date','mode','shares','hidden','cat']},
-  personal:{pk:['id'],ins:['id','owner','kind','descr','amount','date','cat','src'],upd:['kind','descr','amount','date','cat']},
+  expenses:{pk:['id'],ins:['id','group_id','concept_id','kind','descr','amount','payer','to_person','date','mode','shares','hidden','cat','src','created_by','cat_manual'],upd:['concept_id','kind','descr','amount','payer','to_person','date','mode','shares','hidden','cat','cat_manual']},
+  personal:{pk:['id'],ins:['id','owner','kind','descr','amount','date','cat','src','cat_manual'],upd:['kind','descr','amount','date','cat','cat_manual']},
   budgets:{pk:['id'],ins:['id','owner','name','type','from_date','to_date','cats','total','lim'],upd:['name','type','from_date','to_date','cats','total','lim']},
   aliases:{pk:['owner','target'],ins:['owner','target','alias'],upd:['alias']},
   people:{pk:['id'],ins:null,upd:['name','surname','phone']},
@@ -579,21 +579,25 @@ const e2=c=>Math.round(c)/100;
 function flatten(){const R=new Map(),put=(t,o)=>R.set(t+'|'+TABLES[t].pk.map(k=>o[k]).join('|'),{t,o});
   for(const u of S.users)if(u.id===me||!u.acct)put('people',{id:u.id,name:u.name,surname:u.surname||null,phone:u.phone||null});
   const m=user(me);
-  if(m){put('person_private',{person_id:me,name_mode:m.nameMode==='real'?'real':'contact',categories:m.catList?{v:2,list:m.catList}:[]});
+  if(m){put('person_private',{person_id:me,name_mode:m.nameMode==='real'?'real':'contact',categories:(m.catList||m.catRules)?{v:2,list:m.catList||null,rules:m.catRules||{}}:[]});
     for(const t in (m.aliases||{}))put('aliases',{owner:me,target:t,alias:m.aliases[t]});
     for(const b of (m.budgets||[]))put('budgets',{id:b.id,owner:me,name:b.name,type:b.type,from_date:b.type==='custom'?b.from||null:null,to_date:b.type==='custom'?b.to||null:null,cats:b.cats||[],total:e2(b.total||0),lim:Object.fromEntries(Object.entries(b.lim||{}).map(([k,v])=>[k,e2(v)]))})}
   for(const g of S.groups){put('groups',{id:g.id,name:g.name,created_by:g.created_by||me});
     for(const p of g.members)put('group_members',{group_id:g.id,person_id:p});
     for(const c of g.concepts)put('concepts',{id:c.id,group_id:g.id,name:c.name});
-    for(const e of g.expenses)put('expenses',{id:e.id,group_id:g.id,concept_id:e.concept||null,kind:e.type==='pago'?'pago':'gasto',descr:e.desc||'',amount:Number(e.amount),payer:e.payer,to_person:e.to||null,date:e.date||today(),mode:e.mode||'equal',shares:e.shares||{},hidden:e.hidden||[],cat:catKey(e.cat),src:e.src||null,created_by:e.created_by||me})}
-  for(const p of S.personal)if(p.owner===me)put('personal',{id:p.id,owner:me,kind:p.kind==='inc'?'inc':'exp',descr:p.desc||'',amount:Number(p.amount),date:p.date||today(),cat:catKey(p.cat),src:p.src||null});
+    for(const e of g.expenses)put('expenses',{id:e.id,group_id:g.id,concept_id:e.concept||null,kind:e.type==='pago'?'pago':'gasto',descr:e.desc||'',amount:Number(e.amount),payer:e.payer,to_person:e.to||null,date:e.date||today(),mode:e.mode||'equal',shares:e.shares||{},hidden:e.hidden||[],cat:catKey(e.cat),src:e.src||null,created_by:e.created_by||me,cat_manual:!!e.catManual})}
+  for(const p of S.personal)if(p.owner===me)put('personal',{id:p.id,owner:me,kind:p.kind==='inc'?'inc':'exp',descr:p.desc||'',amount:Number(p.amount),date:p.date||today(),cat:catKey(p.cat),src:p.src||null,cat_manual:!!p.catManual});
   return R}
 function errEs(e){const m=String(e&&(e.message||e.details)||e);
   if(/people_phone_key|duplicate key.*phone/.test(m))return'ese móvil ya lo usa otra persona';
   if(/row-level security|permission denied/.test(m))return'no tienes permiso para ese cambio';
   if(/Failed to fetch|NetworkError|network/i.test(m))return'no hay conexión';
   return m}
-let syncing=Promise.resolve();
+let syncing=Promise.resolve();const DROPCOL=new Set();
+async function tryCols(mk,row){const{error}=await mk();if(!error)return;const m=String(error.message||'');
+  if(/cat_manual/.test(m)&&'cat_manual' in row){DROPCOL.add('cat_manual');delete row.cat_manual;
+    toast('La app ha aprendido tu cambio, pero para recordar qué gastos tocaste a mano ejecuta de nuevo <b>supabase/schema.sql</b> en Supabase.');const r2=await mk();if(r2.error)throw r2.error;return}
+  throw error}
 function save(){LM=null;render();syncing=syncing.then(sync).catch(()=>{})}
 async function sync(){if(!sb||!me)return;const N=flatten(),ins=[],upd=[],del=[];
   for(const[k,v]of N){const o=SNAP.get(k);if(!o)ins.push(v);else if(ser(o.o)!==ser(v.o))upd.push({...v,old:o.o})}
@@ -602,14 +606,14 @@ async function sync(){if(!sb||!me)return;const N=flatten(),ins=[],upd=[],del=[];
   const delG=new Set(del.filter(x=>x.t==='groups').map(x=>x.o.id)),run=async q=>{const{error}=await q;if(error)throw error};
   setSaving(true);
   try{
-    for(const t of['groups','concepts','expenses','personal','budgets','aliases'])for(const v of ins.filter(x=>x.t===t)){const row={};TABLES[t].ins.forEach(c=>row[c]=v.o[c]);await run(sb.from(t).insert(row))}
-    for(const v of upd){const T=TABLES[v.t];if(!T.upd)continue;const row={};T.upd.forEach(c=>{if(ser({x:v.o[c]})!==ser({x:v.old[c]}))row[c]=v.o[c]});if(!Object.keys(row).length)continue;let q=sb.from(v.t).update(row);T.pk.forEach(k=>q=q.eq(k,v.o[k]));if(v.t==='person_private'){const{error}=await q;if(error){if(/categor/i.test(error.message||'')){catsLocal();const r2={...row};delete r2.categories;if(Object.keys(r2).length){let q2=sb.from(v.t).update(r2);T.pk.forEach(k=>q2=q2.eq(k,v.o[k]));await run(q2)}}else throw error}continue}await run(q)}
+    for(const t of['groups','concepts','expenses','personal','budgets','aliases'])for(const v of ins.filter(x=>x.t===t)){const row={};TABLES[t].ins.forEach(c=>{if(!DROPCOL.has(c))row[c]=v.o[c]});await tryCols(()=>sb.from(t).insert(row),row)}
+    for(const v of upd){const T=TABLES[v.t];if(!T.upd)continue;const row={};T.upd.forEach(c=>{if(!DROPCOL.has(c)&&ser({x:v.o[c]})!==ser({x:v.old[c]}))row[c]=v.o[c]});if(!Object.keys(row).length)continue;let q=sb.from(v.t).update(row);T.pk.forEach(k=>q=q.eq(k,v.o[k]));if(v.t!=='person_private'){await tryCols(()=>{let q2=sb.from(v.t).update(row);T.pk.forEach(k=>q2=q2.eq(k,v.o[k]));return q2},row);continue}if(v.t==='person_private'){const{error}=await q;if(error){if(/categor/i.test(error.message||'')){catsLocal();const r2={...row};delete r2.categories;if(Object.keys(r2).length){let q2=sb.from(v.t).update(r2);T.pk.forEach(k=>q2=q2.eq(k,v.o[k]));await run(q2)}}else throw error}continue}await run(q)}
     for(const t of['expenses','personal','budgets','aliases','groups','concepts','group_members'])for(const v of del.filter(x=>x.t===t)){if(t!=='groups'&&delG.has(v.o.group_id))continue;let q=sb.from(t).delete();TABLES[t].pk.forEach(k=>q=q.eq(k,v.o[k]));await run(q)}
     SNAP=N}
   catch(e){console.error(e);toast('No se ha podido guardar el último cambio: '+esc(errEs(e))+'. Vuelvo a cargar tus datos.');await loadAll()}
   finally{setSaving(false)}}
 let catWarned=false;
-function catsLocal(){const u=user(me);if(!u)return;ls.set('cc-cats-'+me,JSON.stringify(u.catList||null));
+function catsLocal(){const u=user(me);if(!u)return;ls.set('cc-cats-'+me,JSON.stringify({list:u.catList||null,rules:u.catRules||{}}));
   if(!catWarned){catWarned=true;toast('Tus categorías se guardan de momento en este navegador. Para que se guarden en tu cuenta, ejecuta de nuevo <b>supabase/schema.sql</b> en el SQL Editor de Supabase.')}}
 function setSaving(on){$('#note').textContent=on?'Guardando…':'Tus datos se guardan en tu base de datos de Supabase (UE). Solo ves lo que te corresponde.'}
 async function loadAll(){if(!sb)return;
@@ -620,13 +624,13 @@ async function loadAll(){if(!sb)return;
   me=(pe.find(p=>p.auth_id===authUid)||{}).id||'';const priv=pp.find(x=>x.person_id===me)||{};
   S={users:pe.map(p=>({id:p.id,name:p.name,surname:p.surname||'',phone:p.phone||'',username:p.username||'',acct:!!p.auth_id})),groups:[],personal:[]};
   const mu=user(me);
-  if(mu){mu.email=priv.email||'';{const pc=('categories' in priv)?priv.categories:(()=>{try{return{v:2,list:JSON.parse(ls.get('cc-cats-'+me)||'null')}}catch(e){return null}})();if(pc&&pc.list===null)pc.list=undefined;mu.catList=pc&&Array.isArray(pc.list)?pc.list.filter(c=>c&&typeof c.k==='string'&&typeof c.n==='string'):Array.isArray(pc)&&pc.length?[...DEFCATS(),...pc.filter(x=>typeof x==='string').map(n=>({k:n,n}))]:null}mu.nameMode=priv.name_mode||'contact';mu.aliases=Object.fromEntries(al.filter(a=>a.owner===me).map(a=>[a.target,a.alias]));
+  if(mu){mu.email=priv.email||'';{const pc=('categories' in priv)?priv.categories:(()=>{try{const x=JSON.parse(ls.get('cc-cats-'+me)||'null');return x&&!Array.isArray(x)&&'rules' in x?{v:2,...x}:{v:2,list:x}}catch(e){return null}})();if(pc&&pc.list===null)pc.list=undefined;mu.catRules=(pc&&pc.rules&&typeof pc.rules==='object')?pc.rules:{};mu.catList=pc&&Array.isArray(pc.list)?pc.list.filter(c=>c&&typeof c.k==='string'&&typeof c.n==='string'):Array.isArray(pc)&&pc.length?[...DEFCATS(),...pc.filter(x=>typeof x==='string').map(n=>({k:n,n}))]:null}mu.nameMode=priv.name_mode||'contact';mu.aliases=Object.fromEntries(al.filter(a=>a.owner===me).map(a=>[a.target,a.alias]));
     mu.budgets=bu.filter(b=>b.owner===me).map(b=>({id:b.id,name:b.name,type:b.type,from:b.from_date||'',to:b.to_date||'',cats:b.cats||[],total:cents(b.total),lim:Object.fromEntries(Object.entries(b.lim||{}).map(([k,v])=>[k,cents(v)]))}))}
   S.groups=gr.sort((a,b)=>String(a.created_at).localeCompare(String(b.created_at))).map(g=>({id:g.id,name:g.name,created_by:g.created_by,members:gm.filter(m=>m.group_id===g.id).map(m=>m.person_id),
     concepts:co.filter(c=>c.group_id===g.id).map(c=>({id:c.id,name:c.name})),
-    expenses:ex.filter(e=>e.group_id===g.id).map(e=>{const o={id:e.id,concept:e.concept_id,desc:e.descr,amount:Number(e.amount),payer:e.payer,date:e.date,mode:e.mode,shares:e.shares||{},hidden:e.hidden||[],cat:e.cat,created_by:e.created_by};
+    expenses:ex.filter(e=>e.group_id===g.id).map(e=>{const o={id:e.id,concept:e.concept_id,desc:e.descr,amount:Number(e.amount),payer:e.payer,date:e.date,mode:e.mode,shares:e.shares||{},hidden:e.hidden||[],cat:e.cat,created_by:e.created_by};if(e.cat_manual)o.catManual=true;
       if(e.kind==='pago'){o.type='pago';o.to=e.to_person}if(e.src)o.src=e.src;return o})}));
-  S.personal=pr.filter(p=>p.owner===me).map(p=>{const o={id:p.id,owner:p.owner,kind:p.kind,desc:p.descr,amount:Number(p.amount),date:p.date,cat:p.cat};if(p.src)o.src=p.src;return o});
+  S.personal=pr.filter(p=>p.owner===me).map(p=>{const o={id:p.id,owner:p.owner,kind:p.kind,desc:p.descr,amount:Number(p.amount),date:p.date,cat:p.cat};if(p.src)o.src=p.src;if(p.cat_manual)o.catManual=true;return o});
   SNAP=flatten();LM=null;setSaving(false);render();if(view==='group'&&G()&&!F)resetForm()}
 /* tiempo real: si otro miembro cambia algo, recargo (sin pisar lo que estés escribiendo) */
 let rlT=null,rlPending=false;
@@ -706,12 +710,13 @@ document.addEventListener('submit',ev=>{const f=ev.target.closest('.ied');if(!f)
   const er=f.querySelector('[data-ierr]'),desc=f.desc.value.trim(),amount=Math.round(num(f.amount.value)*100)/100,date=f.date.value||today();
   let cat=catKey(f.cat?f.cat.value:'otros');if(f.cat&&f.cat.value===NEWCAT){cat=addCat(f.catnew.value);if(!cat){er.textContent='Escribe el nombre de la categoría nueva.';f.catnew.focus();return}}
   if(!desc){er.textContent='Escribe una descripción.';return}if(amount<=0){er.textContent='Pon un importe mayor que cero.';return}
-  if(f.dataset.k==='p'){const e=S.personal.find(x=>x.id===f.dataset.id&&x.owner===me);if(e)Object.assign(e,{desc,amount,date},e.kind==='inc'?{}:{cat})}
+  let learned_=null;
+  if(f.dataset.k==='p'){const e=S.personal.find(x=>x.id===f.dataset.id&&x.owner===me);if(e){if(e.kind!=='inc'&&catKey(e.cat)!==cat){e.catManual=true;learned_=['p:'+e.id]}Object.assign(e,{desc,amount,date},e.kind==='inc'?{}:{cat})}}
   else{const g=G(),e=g.expenses.find(x=>x.id===f.dataset.id);if(!e)return;
     const n={...e,desc,amount,date,cat,payer:f.payer.value,concept:f.concept.value};
     if(n.mode==='amount'&&cents(amount)!==Object.values(n.shares).reduce((a,v)=>a+cents(v),0)){er.textContent='Este gasto se reparte por importes y ya no suman el total: usa «Más opciones» para ajustar el reparto.';return}
-    Object.assign(e,n)}
-  INL=null;LM=null;save()});
+    if(catKey(e.cat)!==cat){n.catManual=true;learned_=['g:'+g.id+':'+e.id]}Object.assign(e,n)}
+  INL=null;if(learned_)learnCat(desc,cat,learned_[0]);LM=null;save()});
 function renderConcepts(){
   const g=G(),only=$('#monly').checked,list=vis(g);
   const mineF=e=>!only||e.payer===me||e.to===me||(e.shares&&me in e.shares);
@@ -883,6 +888,14 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('[data-newcat]'
   else if(w==='q'){Q.manual=true;$('#qsug').textContent='';openNewCat($('#qcat'),$('#qcatnew'))}
   else{const f=b.closest('.ied');openNewCat(f.cat,f.catnew)}});
 document.addEventListener('change',ev=>{const s=ev.target;if(s.name==='cat'&&s.closest('.ied')){const i=s.closest('.ied').catnew;i.hidden=s.value!==NEWCAT;if(!i.hidden)i.focus()}});
+const GEN=new Set(['compra','compras','pago','pagos','tarj','tarjeta','con','del','las','los','cargo','adeudo','recibo','transferencia','transf','bizum','traspaso','retirada','cajero','devolucion','abono','ingreso','www','com','pos','visa','mastercard','contactless','apple','pay','google','pending','pendiente','cta','oper','operacion','fecha']);
+const EXT=new Set(['uber','amazon','google','paypal','el','corte']);
+function descKey(d){const w=norm(d).replace(/[*\/\\._-]+/g,' ').replace(/[^a-zñ ]+/g,' ').split(/\s+/).filter(x=>x.length>=3&&!GEN.has(x));if(!w.length)return'';return EXT.has(w[0])&&w[1]?w[0]+' '+w[1]:w[0]}
+let UNDO=null;
+function learnCat(desc,cat,keepRef){cat=catKey(cat);const k=descKey(desc);if(!k)return;const u=user(me);if(!u)return;
+  u.catRules={...(u.catRules||{}),[k]:cat};const undo=[];
+  for(const x of myEditable()){if(x.ref===keepRef)continue;const e=refObj(x.ref);if(!e||e.catManual||catKey(e.cat)===cat)continue;if(descKey(e.desc)===k){undo.push([x.ref,e.cat]);e.cat=cat}}
+  if(undo.length){UNDO=undo;setTimeout(()=>toast(`He pasado también ${undo.length} ${undo.length===1?'gasto parecido':'gastos parecidos'} a <b>${esc(catName(cat))}</b>. <button type="button" class="lnk" data-act="undocat" style="color:inherit">Deshacer</button>`),30)}}
 let REV=null,CATED='',catPrev=null;
 function endCatEdit(save_){const f=$('.cedit');if(!f||!CATED)return;const k=CATED,v=f.querySelector('input').value;CATED='';
   if(!save_||v.trim()===catName(k)){renderMe();return}
@@ -905,7 +918,7 @@ function renderReview(){const el=$('#catrev');if(!el)return;if(!REV){el.innerHTM
     :`<div class="rev"><p>${esc(REV.empty)}</p><div class="pp"><button type="button" class="ghost" id="rvno">Vale</button></div></div>`}
 function openReview(r){REV=r;renderReview();$('#catrev').scrollIntoView({behavior:'smooth',block:'nearest'})}
 function refObj(ref){const[t,a,b]=ref.split(':');if(t==='p')return S.personal.find(e=>e.id===a);const g=S.groups.find(g=>g.id===a);return g&&g.expenses.find(e=>e.id===b)}
-function applyReview(){let k=0;for(const x of REV.items.filter(x=>x.on)){const e=refObj(x.ref);if(e){e.cat=x.to;k++}}REV=null;LM=null;save();toast(`${k} ${k===1?'gasto reclasificado':'gastos reclasificados'}.`)}
+function applyReview(){let k=0;for(const x of REV.items.filter(x=>x.on)){const e=refObj(x.ref);if(e){e.cat=x.to;e.catManual=true;k++}}REV=null;LM=null;save();toast(`${k} ${k===1?'gasto reclasificado':'gastos reclasificados'}.`)}
 function renderCatMgr(){const el=$('#catmgr'),ae=document.activeElement;if(!el||(el.contains(ae)&&ae.dataset&&ae.dataset.catren!=null))return;
   el.innerHTML=`<div class="catl">${catList().map((c,i,L)=>`<div class="catr"><i style="background:${catCol(c.k)}"></i><input data-catren="${esc(c.k)}" value="${esc(c.n)}" maxlength="30" aria-label="Nombre de la categoría"><button type="button" class="x" data-catmv="${esc(c.k)}" data-d="-1"${i?'':' disabled'} aria-label="Subir">↑</button><button type="button" class="x" data-catmv="${esc(c.k)}" data-d="1"${i<L.length-1?'':' disabled'} aria-label="Bajar">↓</button><button type="button" class="x" data-delcat="${esc(c.k)}" aria-label="Borrar ${esc(c.n)}">${armed==='cat:'+c.k?'¿Seguro?':'×'}</button></div>`).join('')}
     <div class="catr"><i style="background:var(--c6)"></i><span>Otros</span><small>siempre está, para lo que no encaja</small></div></div>
@@ -931,7 +944,7 @@ $('#catrev').addEventListener('click',ev=>{if(ev.target.id==='rvgo')applyReview(
 const RULES=[[/waylet/,['gasolina','coche']],[/uber\W*eats|ubereats/,['comida']],[/glovo|just\W?eat|deliveroo/,['comida']]];
 function predict(text){
   const t=' '+norm(text)+' ';if(!t.trim())return'otros';const sc={};LM=LM||learned();
-  const mine=new Set(allCats().map(c=>c[0]));for(const[re,cs]of RULES)if(re.test(t)){const c=cs.find(x=>mine.has(x));if(c)return c}
+  const mine=new Set(allCats().map(c=>c[0]));{const rr=(user(me)?.catRules||{})[descKey(text)];if(rr&&mine.has(rr))return rr}for(const[re,cs]of RULES)if(re.test(t)){const c=cs.find(x=>mine.has(x));if(c)return c}
   for(const c in KW)for(const k of KW[c])if(t.includes(k.length<5?' '+k+' ':k)||(k.length>=5&&t.includes(k)))sc[c]=(sc[c]||0)+3;
   for(const w of t.split(/[^a-z0-9ñ]+/))if(w.length>2&&LM[w])for(const c in LM[w])sc[c]=(sc[c]||0)+2*Math.min(LM[w][c],3);
   for(const c of catList())if(!KW[c.k]&&catMatch(c.k,text))sc[c.k]=(sc[c.k]||0)+4;
@@ -978,13 +991,13 @@ function destOptions(sel){
   for(const g of myGroups()){const cs=g.concepts.filter(c=>conceptVisible(g,c));
     o+=`<optgroup label="${esc(g.name)}">`+cs.map(c=>`<option value="g:${esc(g.id)}:${esc(c.id)}"${sel==='g:'+g.id+':'+c.id?' selected':''}>${esc(g.name)} › ${esc(c.name)}</option>`).join('')+`<option value="g:${esc(g.id)}:${NEW}"${sel==='g:'+g.id+':'+NEW?' selected':''}>${esc(g.name)} › Varios</option></optgroup>`}
   return o}
-function addTo(dest,{desc,amount,date,cat,src},part){
-  if(dest==='__pers'){S.personal.push({id:uid(),owner:me,kind:'exp',desc,amount,date,cat,src});return}
-  if(part&&part<amount){const rest=Math.round((amount-part)*100)/100;S.personal.push({id:uid(),owner:me,kind:'exp',desc,amount:rest,date,cat,src});amount=part}
+function addTo(dest,{desc,amount,date,cat,src,catManual},part){const cm=catManual?{catManual:true}:{};
+  if(dest==='__pers'){S.personal.push({id:uid(),owner:me,kind:'exp',desc,amount,date,cat,src,...cm});return}
+  if(part&&part<amount){const rest=Math.round((amount-part)*100)/100;S.personal.push({id:uid(),owner:me,kind:'exp',desc,amount:rest,date,cat,src,...cm});amount=part}
   const[,gid2,cid]=dest.split(':'),g=S.groups.find(x=>x.id===gid2);if(!g)return;let c=cid;
   if(c===NEW){let v=g.concepts.find(x=>x.name==='Varios');if(!v){v={id:uid(),name:'Varios'};g.concepts.push(v)}c=v.id}
   const sh={};g.members.forEach(id=>sh[id]=1);
-  g.expenses.push({id:uid(),concept:c,cat,desc,amount,payer:me,date,mode:'equal',shares:sh,hidden:[],src});
+  g.expenses.push({id:uid(),concept:c,cat,desc,amount,payer:me,date,mode:'equal',shares:sh,hidden:[],src,...cm});
 }
 function fillQuick(){
   const cur=$('#qcat').value||'otros';$('#qcat').innerHTML=catOpts(cur,true);
@@ -998,7 +1011,8 @@ $('#qf').addEventListener('submit',ev=>{ev.preventDefault();const desc=$('#qdesc
   let cat=$('#qcat').value;if(cat===NEWCAT){cat=addCat($('#qcatnew').value);if(!cat){e.textContent='Escribe el nombre de la categoría nueva.';$('#qcatnew').focus();return}}
   const dest=$('#qdest').value,part=dest.startsWith('g:')&&$('#qpart').value.trim()?Math.round(num($('#qpart').value)*100)/100:0;
   if(part&&(part<=0||part>amount)){e.textContent='La parte del grupo tiene que ser mayor que cero y no superar el importe.';return}
-  addTo(dest,{desc,amount,date:$('#qdate').value||today(),cat:catKey(cat),src:'manual'},part);
+  const chose=Q.manual&&predict(desc)!==catKey(cat);
+  addTo(dest,{desc,amount,date:$('#qdate').value||today(),cat:catKey(cat),src:'manual',catManual:chose},part);if(chose)learnCat(desc,cat,null);
   e.textContent='';$('#qdesc').value=$('#qamt').value=$('#qpart').value=$('#qcatnew').value='';$('#qcatnew').hidden=true;fillQuick();$('#qcat').value='otros';$('#qsug').textContent='';Q.manual=false;$('#qvoice').textContent='Añadido. Puedes apuntar otro.';LM=null;save()});
 
 /* ---------- Presupuestos ---------- */
@@ -1140,7 +1154,7 @@ function drawImport(){
     <div class="pp"><button type="button" class="pri" id="xgo"${n?'':' disabled'}>Importar ${n} ${n===1?'movimiento':'movimientos'}${tot?' · '+fm(tot):''}</button><button type="button" class="ghost" id="xno">Cancelar</button></div>`}
 $('#xprev').addEventListener('change',ev=>{const t=ev.target;
   if(t.dataset.xi!=null){XR[+t.dataset.xi].on=t.checked;drawImport()}
-  else if(t.dataset.xc!=null)XR[+t.dataset.xc].cat=t.value;
+  else if(t.dataset.xc!=null){const r=XR[+t.dataset.xc];r.cat=t.value;r.touched=true}
   else if(t.dataset.xd!=null){XR[+t.dataset.xd].dest=t.value;drawImport()}
   else if(t.dataset.xp!=null)XR[+t.dataset.xp].part=t.value;
   else if(t.id==='xall'&&t.value){XR.forEach(r=>{if(r.on&&!r.inc)r.dest=t.value});drawImport()}});
@@ -1148,7 +1162,8 @@ $('#xprev').addEventListener('click',ev=>{
   if(ev.target.id==='xno'){XR=[];$('#xprev').innerHTML='';return}
   if(ev.target.id!=='xgo')return;let k=0;
   for(const r of XR.filter(r=>r.on)){k++;if(r.inc)S.personal.push({id:uid(),owner:me,kind:'inc',desc:r.desc,amount:r.amount,date:r.date,src:'banco'});
-    else{const pt=r.dest.startsWith('g:')&&String(r.part||'').trim()?Math.min(r.amount,Math.round(num(r.part)*100)/100):0;addTo(r.dest,{desc:r.desc,amount:r.amount,date:r.date,cat:catKey(r.cat),src:'banco'},pt>0?pt:0)}}
+    else{const pt=r.dest.startsWith('g:')&&String(r.part||'').trim()?Math.min(r.amount,Math.round(num(r.part)*100)/100):0;addTo(r.dest,{desc:r.desc,amount:r.amount,date:r.date,cat:catKey(r.cat),src:'banco',catManual:!!r.touched},pt>0?pt:0)}}
+  for(const r of XR.filter(r=>r.on&&r.touched&&!r.inc))learnCat(r.desc,r.cat,null);
   XR=[];$('#xprev').innerHTML=`<p class="hint">Importados ${k} movimientos.</p>`;LM=null;save()});
 
 function resetForm(keepC){
@@ -1215,7 +1230,10 @@ $('#f').addEventListener('submit',ev=>{ev.preventDefault();const e=draft(),g=G()
   if(F.cat===NEWCAT){const c=addCat($('#fcatnew').value);if(!c){$('#ferr').textContent='Escribe el nombre de la categoría nueva.';$('#fcatnew').focus();return}e.cat=c;F.cat=c;$('#fcatnew').value='';$('#fcatnew').hidden=true}
   let c=F.concept;if(c===NEW){const n=F.cnew.trim(),ex=g.concepts.find(x=>x.name.toLowerCase()===n.toLowerCase());c=ex?ex.id:uid();if(!ex)g.concepts.push({id:c,name:n})}
   e.concept=c;lastC=c;
-  if(F.id){const i=g.expenses.findIndex(x=>x.id===F.id);if(i>=0)g.expenses[i]={...g.expenses[i],...e}}else g.expenses.push({id:uid(),...e});
+  const old=F.id&&g.expenses.find(x=>x.id===F.id),chose=F.catManual&&(old?catKey(old.cat)!==e.cat:predict(e.desc)!==e.cat);if(chose)e.catManual=true;
+  const nid=F.id||uid();
+  if(F.id){const i=g.expenses.findIndex(x=>x.id===F.id);if(i>=0)g.expenses[i]={...g.expenses[i],...e}}else g.expenses.push({id:nid,...e});
+  if(chose)learnCat(e.desc,e.cat,'g:'+g.id+':'+nid);
   save();resetForm(c)});
 
 function arm(key){if(armed===key){armed='';return true}armed=key;render();setTimeout(()=>{if(armed===key){armed='';render()}},4000);return false}
@@ -1230,6 +1248,7 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('[data-act]');i
   if(a==='iedit'){startInline(b.dataset.k,id);return}
   if(a==='icancel'){stopInline();return}
   if(a==='aled'){ALED=id;renderGroup();const i=document.querySelector('[data-aled] input');if(i){i.focus();i.select()}return}
+  if(a==='undocat'){if(UNDO){for(const[r,c]of UNDO){const e=refObj(r);if(e)e.cat=c}UNDO=null;save();toast('Hecho: los he dejado como estaban.')}return}
   if(a==='bizum'){bizum(b.dataset.t,+b.dataset.a);return}
   if(a==='me'){view='me';armed='';render();scrollTo(0,0);return}
   if(a==='open'){gid=id;view='group';armed='';$('#monly').checked=false;render();resetForm();scrollTo(0,0);return}
