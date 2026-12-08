@@ -14,8 +14,8 @@
    PICTURE: lo que te toca pagar o cobrar en grande; dentro de cada grupo, las transferencias mínimas sumando todos los conceptos
    COLOUR and TYPE: banda azul oxford, paneles blancos, magenta para lo que hay que pagar; Red Hat Display + Text
    LAYOUT: entrada centrada; inicio con saldo y grupos; grupo con resultado y formulario lado a lado, conceptos debajo */
-:root{color-scheme:light dark;--bg:light-dark(#eef1f7,#070f26);--panel:light-dark(#fff,#0f1d42);--ink:light-dark(#0b1f4b,#e8ecf7);--mute:light-dark(#566385,#9ba7c7);--line:light-dark(#dbe1ee,#24335f);--band:light-dark(#0b1f4b,#0a1638);--mag:light-dark(#e0115f,#ff4d8d);--pos:light-dark(#1f4fbf,#7aa2ff);--soft:light-dark(#f4f6fb,#13234d)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light;--bg:light-dark(#ffffff,#070f26);--panel:light-dark(#fff,#0f1d42);--ink:light-dark(#0b1f4b,#e8ecf7);--mute:light-dark(#566385,#9ba7c7);--line:light-dark(#dbe1ee,#24335f);--band:light-dark(#0b1f4b,#0a1638);--mag:light-dark(#e0115f,#ff4d8d);--pos:light-dark(#1f4fbf,#7aa2ff);--soft:light-dark(#f4f6fb,#13234d)}
+:root[data-theme]{color-scheme:light}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.1;margin:0;text-wrap:balance}
@@ -112,6 +112,7 @@ textarea{width:100%;min-height:140px;font:13px/1.4 ui-monospace,monospace;paddin
 .t.other{opacity:.6}.tw{font-size:17px}.tw .arr{color:var(--mute);margin:0 8px}.tw small{display:block;color:var(--mute);font-size:14px}
 .ta{font:800 clamp(24px,3.4vw,32px) "Red Hat Display",sans-serif;color:var(--mag);white-space:nowrap;text-align:right}
 .t.other .ta{font-size:20px;color:var(--ink)}
+.dh{display:flex;align-items:center;gap:10px}.plus{width:34px;height:34px;min-height:0;padding:0;border-radius:50%;background:var(--mag);border-color:var(--mag);color:#fff;font-size:22px;line-height:1;display:grid;place-items:center}
 .catbox{margin:4px 0 14px;border:1px solid var(--line);border-radius:12px;padding:0 14px}.catbox[open]{padding-bottom:14px}.catbox summary{font-weight:700}
 .rev{border:2px solid var(--pos);border-radius:12px;padding:12px 16px;margin:0 0 16px;background:var(--panel)}.rev p{margin:0 0 6px}
 .revr{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line);cursor:pointer}
@@ -427,7 +428,9 @@ legend{font-size:14px;font-weight:700;padding:0 6px}
     <details class="catbox" id="catbox"><summary>Gestionar categorías</summary><div id="catmgr"></div></details>
     <div id="catrev"></div>
     <div class="donuts">
-      <div><h3>Por categoría</h3><div class="dn" id="dcat"></div></div>
+      <div><div class="dh"><h3>Por categoría</h3><button type="button" class="plus" id="catplus" aria-label="Añadir categoría" title="Añadir categoría">+</button></div>
+        <form class="pp" id="catquick" hidden><input id="catqname" placeholder="Nombre de la nueva categoría" maxlength="30" aria-label="Nombre de la nueva categoría"><button type="submit" class="pri">Añadir</button><button type="button" class="ghost" id="catqno">Cancelar</button></form>
+        <div class="dn" id="dcat"></div></div>
       <div><h3>Por grupo</h3><div class="dn" id="dgrp"></div></div>
     </div>
   </div>
@@ -572,11 +575,14 @@ async function sync(){if(!sb||!me)return;const N=flatten(),ins=[],upd=[],del=[];
   setSaving(true);
   try{
     for(const t of['groups','concepts','expenses','personal','budgets','aliases'])for(const v of ins.filter(x=>x.t===t)){const row={};TABLES[t].ins.forEach(c=>row[c]=v.o[c]);await run(sb.from(t).insert(row))}
-    for(const v of upd){const T=TABLES[v.t];if(!T.upd)continue;const row={};T.upd.forEach(c=>{if(ser({x:v.o[c]})!==ser({x:v.old[c]}))row[c]=v.o[c]});if(!Object.keys(row).length)continue;let q=sb.from(v.t).update(row);T.pk.forEach(k=>q=q.eq(k,v.o[k]));await run(q)}
+    for(const v of upd){const T=TABLES[v.t];if(!T.upd)continue;const row={};T.upd.forEach(c=>{if(ser({x:v.o[c]})!==ser({x:v.old[c]}))row[c]=v.o[c]});if(!Object.keys(row).length)continue;let q=sb.from(v.t).update(row);T.pk.forEach(k=>q=q.eq(k,v.o[k]));if(v.t==='person_private'){const{error}=await q;if(error){if(/categor/i.test(error.message||'')){catsLocal();const r2={...row};delete r2.categories;if(Object.keys(r2).length){let q2=sb.from(v.t).update(r2);T.pk.forEach(k=>q2=q2.eq(k,v.o[k]));await run(q2)}}else throw error}continue}await run(q)}
     for(const t of['expenses','personal','budgets','aliases','groups','concepts','group_members'])for(const v of del.filter(x=>x.t===t)){if(t!=='groups'&&delG.has(v.o.group_id))continue;let q=sb.from(t).delete();TABLES[t].pk.forEach(k=>q=q.eq(k,v.o[k]));await run(q)}
     SNAP=N}
   catch(e){console.error(e);toast('No se ha podido guardar el último cambio: '+esc(errEs(e))+'. Vuelvo a cargar tus datos.');await loadAll()}
   finally{setSaving(false)}}
+let catWarned=false;
+function catsLocal(){const u=user(me);if(!u)return;ls.set('cc-cats-'+me,JSON.stringify(u.catList||null));
+  if(!catWarned){catWarned=true;toast('Tus categorías se guardan de momento en este navegador. Para que se guarden en tu cuenta, ejecuta de nuevo <b>supabase/schema.sql</b> en el SQL Editor de Supabase.')}}
 function setSaving(on){$('#note').textContent=on?'Guardando…':'Tus datos se guardan en tu base de datos de Supabase (UE). Solo ves lo que te corresponde.'}
 async function loadAll(){if(!sb)return;
   const T=['people','person_private','groups','group_members','concepts','expenses','personal','budgets','aliases'];
@@ -586,7 +592,7 @@ async function loadAll(){if(!sb)return;
   me=(pe.find(p=>p.auth_id===authUid)||{}).id||'';const priv=pp.find(x=>x.person_id===me)||{};
   S={users:pe.map(p=>({id:p.id,name:p.name,surname:p.surname||'',phone:p.phone||'',username:p.username||'',acct:!!p.auth_id})),groups:[],personal:[]};
   const mu=user(me);
-  if(mu){mu.email=priv.email||'';{const pc=priv.categories;mu.catList=pc&&Array.isArray(pc.list)?pc.list.filter(c=>c&&typeof c.k==='string'&&typeof c.n==='string'):Array.isArray(pc)&&pc.length?[...DEFCATS(),...pc.filter(x=>typeof x==='string').map(n=>({k:n,n}))]:null}mu.nameMode=priv.name_mode||'contact';mu.aliases=Object.fromEntries(al.filter(a=>a.owner===me).map(a=>[a.target,a.alias]));
+  if(mu){mu.email=priv.email||'';{const pc=('categories' in priv)?priv.categories:(()=>{try{return{v:2,list:JSON.parse(ls.get('cc-cats-'+me)||'null')}}catch(e){return null}})();if(pc&&pc.list===null)pc.list=undefined;mu.catList=pc&&Array.isArray(pc.list)?pc.list.filter(c=>c&&typeof c.k==='string'&&typeof c.n==='string'):Array.isArray(pc)&&pc.length?[...DEFCATS(),...pc.filter(x=>typeof x==='string').map(n=>({k:n,n}))]:null}mu.nameMode=priv.name_mode||'contact';mu.aliases=Object.fromEntries(al.filter(a=>a.owner===me).map(a=>[a.target,a.alias]));
     mu.budgets=bu.filter(b=>b.owner===me).map(b=>({id:b.id,name:b.name,type:b.type,from:b.from_date||'',to:b.to_date||'',cats:b.cats||[],total:cents(b.total),lim:Object.fromEntries(Object.entries(b.lim||{}).map(([k,v])=>[k,cents(v)]))}))}
   S.groups=gr.sort((a,b)=>String(a.created_at).localeCompare(String(b.created_at))).map(g=>({id:g.id,name:g.name,created_by:g.created_by,members:gm.filter(m=>m.group_id===g.id).map(m=>m.person_id),
     concepts:co.filter(c=>c.group_id===g.id).map(c=>({id:c.id,name:c.name})),
@@ -846,17 +852,22 @@ function renderReview(){const el=$('#catrev');if(!el)return;if(!REV){el.innerHTM
     <div class="pp"><button type="button" class="pri" id="rvgo"${n?'':' disabled'}>Cambiar ${n} ${n===1?'gasto':'gastos'}</button><button type="button" class="ghost" id="rvno">Ahora no</button></div></div>`
     :`<div class="rev"><p>${esc(REV.empty)}</p><div class="pp"><button type="button" class="ghost" id="rvno">Vale</button></div></div>`}
 function openReview(r){REV=r;renderReview();$('#catrev').scrollIntoView({behavior:'smooth',block:'nearest'})}
-function applyReview(){let k=0;for(const x of REV.items.filter(x=>x.on)){x.e.cat=x.to;k++}REV=null;LM=null;save();toast(`${k} ${k===1?'gasto reclasificado':'gastos reclasificados'}.`)}
+function refObj(ref){const[t,a,b]=ref.split(':');if(t==='p')return S.personal.find(e=>e.id===a);const g=S.groups.find(g=>g.id===a);return g&&g.expenses.find(e=>e.id===b)}
+function applyReview(){let k=0;for(const x of REV.items.filter(x=>x.on)){const e=refObj(x.ref);if(e){e.cat=x.to;k++}}REV=null;LM=null;save();toast(`${k} ${k===1?'gasto reclasificado':'gastos reclasificados'}.`)}
 function renderCatMgr(){const el=$('#catmgr'),ae=document.activeElement;if(!el||(el.contains(ae)&&ae.dataset&&ae.dataset.catren!=null))return;
   el.innerHTML=`<div class="catl">${catList().map((c,i,L)=>`<div class="catr"><i style="background:${catCol(c.k)}"></i><input data-catren="${esc(c.k)}" value="${esc(c.n)}" maxlength="30" aria-label="Nombre de la categoría"><button type="button" class="x" data-catmv="${esc(c.k)}" data-d="-1"${i?'':' disabled'} aria-label="Subir">↑</button><button type="button" class="x" data-catmv="${esc(c.k)}" data-d="1"${i<L.length-1?'':' disabled'} aria-label="Bajar">↓</button><button type="button" class="x" data-delcat="${esc(c.k)}" aria-label="Borrar ${esc(c.n)}">${armed==='cat:'+c.k?'¿Seguro?':'×'}</button></div>`).join('')}
     <div class="catr"><i style="background:var(--c6)"></i><span>Otros</span><small>siempre está, para lo que no encaja</small></div></div>
     <form class="pp" id="catform" style="max-width:520px"><input id="catname" placeholder="Nueva categoría, p. ej. Mascotas" maxlength="30" aria-label="Nombre de la categoría nueva"><button type="submit">Añadir</button></form>
     <p class="hint">Al añadir una categoría reviso todos tus gastos y te propongo los que encajan. Cambia el nombre escribiendo encima, ordénalas con las flechas y bórralas con la ×; los gastos de una categoría borrada la conservan.</p>
     <div class="pp" style="flex-wrap:wrap"><button type="button" data-catscan>Revisar lo que está en «Otros»</button><button type="button" class="ghost" data-catreset>Volver a las de serie</button></div>`}
-$('#catmgr').addEventListener('submit',ev=>{if(ev.target.id!=='catform')return;ev.preventDefault();const v=$('#catname').value.trim();if(!v)return;
-  const n=catList().length,k=addCat(v);$('#catname').value='';
+function newCategory(v){v=String(v||'').trim();if(!v)return;const n=catList().length,k=addCat(v);
   if(catList().length===n){toast(`Ya tienes la categoría <b>${esc(catName(k))}</b>.`);return}
-  save();const items=reviewFor(k);openReview({title:`He revisado tus gastos: ${items.length} ${items.length===1?'encaja':'encajan'} en «${catName(k)}»`,items,empty:`He revisado todos tus gastos y ninguno parece de «${catName(k)}». Los nuevos que apuntes se sugerirán solos.`})});
+  save();const items=reviewFor(k);openReview({title:`He revisado tus gastos: ${items.length} ${items.length===1?'encaja':'encajan'} en «${catName(k)}»`,items,empty:`He revisado todos tus gastos y ninguno parece de «${catName(k)}». Los nuevos que apuntes se sugerirán solos.`})}
+$('#catplus').addEventListener('click',()=>{const f=$('#catquick');f.hidden=!f.hidden;if(!f.hidden)$('#catqname').focus()});
+$('#catqno').addEventListener('click',()=>{$('#catquick').hidden=true;$('#catqname').value=''});
+$('#catquick').addEventListener('submit',ev=>{ev.preventDefault();const v=$('#catqname').value;$('#catqname').value='';$('#catquick').hidden=true;newCategory(v)});
+$('#catmgr').addEventListener('submit',ev=>{if(ev.target.id!=='catform')return;ev.preventDefault();const v=$('#catname').value.trim();if(!v)return;
+  $('#catname').value='';newCategory(v)});
 $('#catmgr').addEventListener('change',ev=>{const k=ev.target.dataset.catren;if(k==null)return;const r=renameCat(k,ev.target.value);if(r){toast(esc(r));ev.target.value=catName(k);return}
   ev.target.blur();save();const items=reviewFor(k);if(items.length)openReview({title:`Con el nombre «${catName(k)}», ${items.length} ${items.length===1?'gasto encaja':'gastos encajan'} ahí`,items,empty:''})});
 $('#catmgr').addEventListener('click',ev=>{const dc=ev.target.closest('[data-delcat]');if(dc){const k=dc.dataset.delcat;if(!arm('cat:'+k))return;editCats(L=>L.filter(c=>c.k!==k));save();return}
