@@ -5,6 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cuentas claras</title>
 <meta name="theme-color" content="#0b1f4b">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="icon" type="image/png" sizes="64x64" href="favicon-64.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cuentas">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="referrer" content="no-referrer">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700;800&family=Red+Hat+Text:wght@400;500;700&display=swap">
@@ -14,7 +22,7 @@
    PICTURE: lo que te toca pagar o cobrar en grande; dentro de cada grupo, las transferencias mínimas sumando todos los conceptos
    COLOUR and TYPE: banda azul oxford, paneles blancos, magenta para lo que hay que pagar; Red Hat Display + Text
    LAYOUT: entrada centrada; inicio con saldo y grupos; grupo con resultado y formulario lado a lado, conceptos debajo */
-:root{color-scheme:light;--bg:light-dark(#ffffff,#070f26);--panel:light-dark(#fff,#0f1d42);--ink:light-dark(#0b1f4b,#e8ecf7);--mute:light-dark(#566385,#9ba7c7);--line:light-dark(#dbe1ee,#24335f);--band:light-dark(#0b1f4b,#0a1638);--mag:light-dark(#e0115f,#ff4d8d);--pos:light-dark(#1f4fbf,#7aa2ff);--soft:light-dark(#f4f6fb,#13234d)}
+:root{--k1:#257de0;--k2:#f47230;--k3:#00b894;--k4:#f2a600;--k5:#ee7fac;--k6:#008a17;--k7:#6a4ce2;--k8:#ec4647;--k9:#0b7285;--k10:#8d5a2b;--c0:#aab2c3;color-scheme:light;--bg:light-dark(#ffffff,#070f26);--panel:light-dark(#fff,#0f1d42);--ink:light-dark(#0b1f4b,#e8ecf7);--mute:light-dark(#566385,#9ba7c7);--line:light-dark(#dbe1ee,#24335f);--band:light-dark(#0b1f4b,#0a1638);--mag:light-dark(#e0115f,#ff4d8d);--pos:light-dark(#1f4fbf,#7aa2ff);--soft:light-dark(#f4f6fb,#13234d)}
 :root[data-theme]{color-scheme:light}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
@@ -79,6 +87,13 @@ input,select{min-height:44px;padding:8px 12px;border:1px solid var(--line);borde
       <button type="submit" class="pri">Entrar</button>
     </form>
     <p class="err" id="lmsg"></p>
+    <p style="margin:8px 0 0"><button type="button" class="ghost lnk" id="toforgot">¿Has olvidado tu contraseña?</button></p>
+    <form id="fgform" class="lg" hidden novalidate>
+      <p class="hint" style="margin:0">Escribe tu correo, usuario o móvil y te enviaremos un enlace para crear una contraseña nueva.</p>
+      <label>Correo, usuario o móvil<input id="fgid" autocomplete="username" autocapitalize="off" maxlength="80"></label>
+      <div class="pp"><button type="submit" class="pri">Enviar enlace</button><button type="button" class="ghost" id="fgno">Cancelar</button></div>
+      <p class="hint" id="fgmsg"></p>
+    </form>
     <p class="sep">¿No tienes cuenta?</p>
     <button type="button" id="toreg" style="width:100%">Crear usuario</button>
     <p class="hint" style="text-align:center"><a href="privacidad.html">Cómo tratamos tus datos</a></p>
@@ -121,6 +136,8 @@ textarea{width:100%;min-height:140px;font:13px/1.4 ui-monospace,monospace;paddin
 .catl{display:grid;gap:6px;max-width:520px;margin-top:6px}.catr{display:flex;align-items:center;gap:8px}.catr i{width:14px;height:14px;border-radius:4px;flex:none}
 .catr input{min-height:38px;padding:4px 10px;font-size:15px}.catr span{min-height:38px;display:flex;align-items:center;padding:0 10px;font-weight:600}.catr small{color:var(--mute);font-size:13px}
 .catr .x{min-height:34px;width:34px;padding:0;border-radius:8px;background:none;border:1px solid var(--line);flex:none}
+.lnk{min-height:32px;padding:0;border:0;background:none;color:var(--pos);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.modal{position:fixed;inset:0;background:rgb(11 31 75/.45);display:grid;place-items:center;padding:16px;z-index:30}.modal .panel{width:min(100%,440px)}
 .claim{background:var(--panel);border:2px solid var(--mag);border-radius:14px;padding:14px 18px;margin-bottom:16px}.claim p{margin:0;font-size:17px}
 .nac{color:var(--mute);font-size:12px}
 .t .tb{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}.t .tb button{min-height:36px;font-size:14px;padding:0 12px}.t .biz{background:var(--band);border-color:var(--band);color:#fff}
@@ -442,6 +459,13 @@ legend{font-size:14px;font-weight:700;padding:0 6px}
 </section>
 
 <footer class="band foot" id="foot" hidden><span id="footwho"></span><a href="privacidad.html" style="color:var(--mute);font-size:14px">Privacidad</a><button type="button" data-act="logout">Cerrar sesión</button></footer>
+<div id="pwmodal" class="modal" hidden><form id="pwform" class="panel login lg" novalidate>
+  <h2>Crea tu contraseña nueva</h2>
+  <label>Contraseña nueva <small>(mínimo 8 caracteres)</small><input id="pw1" type="password" autocomplete="new-password" maxlength="60"></label>
+  <label>Repítela<input id="pw2" type="password" autocomplete="new-password" maxlength="60"></label>
+  <p class="err" id="pwerr"></p>
+  <button type="submit" class="pri">Guardar contraseña</button>
+</form></div>
 <div id="toast" role="status" hidden></div>
 <script>
 {
@@ -463,22 +487,21 @@ const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth
 const fdate=s=>{if(!s)return'';const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('es-ES',y===new Date().getFullYear()?{day:'numeric',month:'short'}:{day:'numeric',month:'short',year:'numeric'})};
 const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
 const NEW='__new';
-const BASE=[['viajes','Viajes'],['comida','Comida'],['gasolina','Gasolina'],['regalos','Regalos'],['caprichos','Caprichos'],['otros','Otros']];
+const BASE_N={casa:'Casa',comida:'Comida',regalos:'Regalos',coche:'Coche',inscripciones:'Inscripciones',colegio:'Colegio',ahorro:'Ahorro',viajes:'Viajes',caprichos:'Caprichos',donacion:'Donación',gasolina:'Gasolina',otros:'Otros'};
+const DEF_ORDER=['casa','comida','regalos','coche','inscripciones','colegio','ahorro','viajes','caprichos','donacion'];
+const BASE=Object.entries(BASE_N);
 const NEWCAT='__newcat';
-const DEFCATS=()=>BASE.slice(0,5).map(([k,n])=>({k,n}));
+const DEFCATS=()=>DEF_ORDER.map(k=>({k,n:BASE_N[k]}));
 const catList=()=>{const u=typeof user==='function'&&user(me);return u?(u.catList||DEFCATS()):DEFCATS()};
-const allCats=()=>[...catList().map(c=>[c.k,c.n]),BASE[5]];
+const allCats=()=>[...catList().map(c=>[c.k,c.n]),['otros','Otros']];
 const catKey=k=>{k=String(k??'').trim();return k&&k!==NEWCAT?k:'otros'};
-function catName(k){k=catKey(k);if(k==='otros')return'Otros';const c=catList().find(c=>c.k===k);if(c)return c.n;const b=BASE.find(c=>c[0]===k);return b?b[1]:k}
-function catCol(k){k=catKey(k);if(k==='otros')return'var(--c6)';const i=BASE.findIndex(c=>c[0]===k);if(i>=0&&i<5)return'var(--c'+(i+1)+')';
-  const used=new Set(catList().map(c=>BASE.findIndex(b=>b[0]===c.k)).filter(i=>i>=0&&i<5).map(i=>i+1));
-  const pool=[7,8,9,1,2,3,4,5].filter(n=>!used.has(n)),j=catList().filter(c=>!BASE.some(b=>b[0]===c.k)).findIndex(c=>c.k===k);
-  return j>=0&&j<pool.length?'var(--c'+pool[j]+')':'var(--c6)'}
+function catName(k){k=catKey(k);if(k==='otros')return'Otros';const c=catList().find(c=>c.k===k);if(c)return c.n;return BASE_N[k]||k}
+function catCol(k){k=catKey(k);if(k==='otros')return'var(--c0)';const i=catList().findIndex(c=>c.k===k);return i>=0&&i<10?'var(--k'+(i+1)+')':'var(--c0)'}
 const catOpts=(sel,withNew)=>allCats().map(([k,n])=>`<option value="${esc(k)}"${k===catKey(sel)?' selected':''}>${esc(n)}</option>`).join('')+(withNew?`<option value="${NEWCAT}">+ Nueva categoría…</option>`:'');
 function editCats(fn){const u=user(me);if(!u)return;u.catList=fn(catList().map(c=>({...c})))}
 function addCat(name){name=String(name||'').trim().replace(/\s+/g,' ').slice(0,30);if(!name)return'';
   const ex=allCats().find(([k,n])=>norm(n)===norm(name)||norm(k)===norm(name));if(ex)return ex[0];
-  const b=BASE.find(([k,n])=>norm(n)===norm(name));const k=b?b[0]:name;
+  const b=BASE.find(([k,n])=>norm(n)===norm(name)&&k!=='otros');const k=b?b[0]:name;
   editCats(L=>[...L,{k,n:b?b[1]:name}]);return k}
 function renameCat(k,name){name=String(name||'').trim().replace(/\s+/g,' ').slice(0,30);if(!name)return'Escribe un nombre.';
   if(allCats().some(([k2,n])=>k2!==k&&norm(n)===norm(name)))return'Ya tienes una categoría con ese nombre.';
@@ -486,6 +509,8 @@ function renameCat(k,name){name=String(name||'').trim().replace(/\s+/g,' ').slic
 function moveCat(k,d){editCats(L=>{const i=L.findIndex(c=>c.k===k),j=i+d;if(i<0||j<0||j>=L.length)return L;[L[i],L[j]]=[L[j],L[i]];return L})}
 
 const CFG=window.CC_CONFIG||{};
+const SITE=CFG.siteUrl||(/^https?:$/.test(location.protocol)?location.origin+location.pathname:undefined);
+const AUTHHASH=location.hash;
 const sb=(window.supabase&&CFG.url&&CFG.anonKey&&!/TU_/.test(CFG.url+CFG.anonKey))?window.supabase.createClient(CFG.url,CFG.anonKey):null;
 let S={users:[],groups:[],personal:[]},SNAP=new Map();
 let me='',authUid='',view='home',gid='',armed='',F=null,lastC='',CLAIM=[];
@@ -806,9 +831,15 @@ $('#vMe').addEventListener('pointerleave',()=>{$('#tip').hidden=true});
 
 /* ---------- Predicción de categoría ---------- */
 const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
-const KW={viajes:['hotel','vuelo','avion','tren','renfe','ouigo','iryo','airbnb','booking','ryanair','iberia','vueling','alojamiento','viaje','hostal','taxi','uber','cabify','billete','aeropuerto','alsa','blablacar','museo','excursion'],
+const KW={casa:['alquiler','ikea','leroy','bricomart','comunidad','iberdrola','endesa','naturgy','holaluz','luz','agua','gas natural','movistar','vodafone','orange','digi','fibra','internet','hogar','mueble','limpieza','ferreteria','seguro hogar'],
+  coche:['gasolina','gasoil','diesel','repsol','cepsa','galp','shell','waylet','petronor','ballenoil','plenoil','carburante','gasolinera','peaje','parking','aparcamiento','itv','taller','neumatico','lavado','seguro coche','multa'],
+  inscripciones:['inscripcion','matricula','cuota','carrera','torneo','club','federacion','dorsal','campamento'],
+  colegio:['colegio','cole','comedor','uniforme','material escolar','libros de texto','extraescolar','ampa','guarderia','excursion escolar'],
+  ahorro:['ahorro','traspaso','hucha','inversion','fondo','myinvestor','indexa','trade republic','deposito','plan de pensiones'],
+  donacion:['donacion','donativo','ong','unicef','cruz roja','caritas','medicos sin fronteras','acnur','save the children'],
+  viajes:['hotel','vuelo','avion','tren','renfe','ouigo','iryo','airbnb','booking','ryanair','iberia','vueling','alojamiento','viaje','hostal','taxi','uber','cabify','billete','aeropuerto','alsa','blablacar','museo','excursion'],
   comida:['super','mercadona','carrefour','lidl','alcampo','eroski','aldi','consum','hipercor','restaurante','cena','comida','almuerzo','desayuno','bar','cafe','cafeteria','pizza','burger','mcdonald','kebab','glovo','just eat','ubereats','fruta','panaderia','carniceria','pescaderia','compra','tapas','menu'],
-  gasolina:['gasolina','gasoil','diesel','repsol','cepsa','galp','shell','petronor','ballenoil','plenoil','carburante','combustible','peaje','parking','aparcamiento','gasolinera','itv','taller'],
+  gasolina:['waylet','gasolina','gasoil','diesel','repsol','cepsa','galp','shell','petronor','ballenoil','plenoil','carburante','combustible','peaje','parking','aparcamiento','gasolinera','itv','taller'],
   regalos:['regalo','regalos','cumple','cumpleanos','santo','aniversario','navidad','reyes','flores','floristeria','detalle','sorpresa','boda','bautizo','comunion'],
   caprichos:['capricho','amazon','zara','ropa','zapatillas','cine','concierto','netflix','spotify','hbo','disney','copas','videojuego','juego','perfume','fnac','corte ingles','primark','shein','aliexpress','sephora','entradas','masaje','peluqueria']};
 function learned(){const m={};
@@ -833,7 +864,7 @@ const CATKW={mascota:['veterinari','pienso','kiwoko','tiendanimal','mascota','pe
   coche:['taller','itv','seguro coche','neumatico','lavado','parking','peaje','gasolina','repsol','cepsa'],seguro:['seguro','mapfre','axa','allianz','mutua','linea directa'],
   cafe:['cafe','cafeteria','starbucks'],bar:['bar','cerveza','copas','cafeteria'],tabaco:['estanco','tabaco'],donac:['donacion','ong','unicef','cruz roja']};
 const stem=w=>w.replace(/(es|s)$/,'');
-function catTerms(k){const n=norm(catName(k)),ws=n.split(/[^a-z0-9ñ&]+/).filter(w=>w.length>=3),t=new Set();
+function catTerms(k){const n=norm(catName(k)),ws=n.split(/[^a-z0-9ñ&]+/).filter(w=>w.length>=3),t=new Set((KW[k]||[]));
   for(const w of ws){if(stem(w).length>=4)t.add(stem(w));for(const key in CATKW)if(w.startsWith(key)||(stem(w).length>=4&&key.startsWith(stem(w))))CATKW[key].forEach(x=>t.add(x))}
   return[...t]}
 function catMatch(k,text){const t=' '+norm(text)+' ',terms=catTerms(k);return terms.some(w=>w.length<5?new RegExp('[^a-z0-9ñ]'+w.replace(/[.*+?^${}()|[\]\\&]/g,'\\$&')+'[^a-z0-9ñ]').test(t):t.includes(w))}
@@ -876,8 +907,10 @@ $('#catmgr').addEventListener('click',ev=>{const dc=ev.target.closest('[data-del
   if(ev.target.closest('[data-catreset]')){const u=user(me);u.catList=DEFCATS();save();return}});
 $('#catrev').addEventListener('change',ev=>{const i=ev.target.dataset.rv;if(i==null||!REV)return;REV.items[+i].on=ev.target.checked;const n=REV.items.filter(x=>x.on).length,b=$('#rvgo');if(b){b.disabled=!n;b.textContent=`Cambiar ${n} ${n===1?'gasto':'gastos'}`}});
 $('#catrev').addEventListener('click',ev=>{if(ev.target.id==='rvgo')applyReview();else if(ev.target.id==='rvno'){REV=null;renderReview()}});
+const RULES=[[/waylet/,['gasolina','coche']],[/uber\W*eats|ubereats/,['comida']],[/glovo|just\W?eat|deliveroo/,['comida']]];
 function predict(text){
   const t=' '+norm(text)+' ';if(!t.trim())return'otros';const sc={};LM=LM||learned();
+  const mine=new Set(allCats().map(c=>c[0]));for(const[re,cs]of RULES)if(re.test(t)){const c=cs.find(x=>mine.has(x));if(c)return c}
   for(const c in KW)for(const k of KW[c])if(t.includes(k.length<5?' '+k+' ':k)||(k.length>=5&&t.includes(k)))sc[c]=(sc[c]||0)+3;
   for(const w of t.split(/[^a-z0-9ñ]+/))if(w.length>2&&LM[w])for(const c in LM[w])sc[c]=(sc[c]||0)+2*Math.min(LM[w][c],3);
   for(const c of catList())if(!KW[c.k]&&catMatch(c.k,text))sc[c.k]=(sc[c.k]||0)+4;
@@ -1215,11 +1248,22 @@ $('#rform').addEventListener('submit',async ev=>{ev.preventDefault();if(!sb)retu
   if(!validMail(mail))return bad('Escribe un correo válido.','#rmail');
   if(pw.length<8)return bad('La contraseña debe tener al menos 8 caracteres.','#rpw');
   m.textContent='Creando tu cuenta…';
-  const{data,error}=await sb.auth.signUp({email:mail,password:pw,options:{data:{name:n,surname:s,phone:ph},emailRedirectTo:location.origin+location.pathname}});
+  const{data,error}=await sb.auth.signUp({email:mail,password:pw,options:{data:{name:n,surname:s,phone:ph},emailRedirectTo:SITE}});
   if(error){m.textContent=/Database error|phone_taken/i.test(error.message)?'Ese móvil ya tiene una cuenta. Vuelve atrás y entra con tu contraseña.':/registered|already/i.test(error.message)?'Ese correo ya tiene una cuenta.':/password/i.test(error.message)?'Elige una contraseña más segura (mínimo 8 caracteres, mezcla letras y números).':'No se ha podido crear la cuenta: '+error.message;return}
   ['#rname','#rsur','#rphone','#rmail','#rpw'].forEach(x=>$(x).value='');m.textContent='';
   if(!data.session){showReg(false);$('#lmsg').textContent=`Te hemos enviado un correo a ${mail}. Ábrelo y pulsa el enlace para confirmar tu cuenta; después entra aquí.`;return}
   authUid=data.user.id;view='home';await loadAll();await afterLogin();toast(`Cuenta creada. Tu usuario es <b>${esc(user(me)?.username||'')}</b>; también puedes entrar con tu correo o tu móvil.`)});
+$('#toforgot').addEventListener('click',()=>{const f=$('#fgform');f.hidden=!f.hidden;$('#fgmsg').textContent='';if(!f.hidden){$('#fgid').value=$('#lid').value;$('#fgid').focus()}});
+$('#fgno').addEventListener('click',()=>{$('#fgform').hidden=true});
+$('#fgform').addEventListener('submit',async ev=>{ev.preventDefault();if(!sb)return;const id=$('#fgid').value.trim(),m=$('#fgmsg');if(!id){m.textContent='Escribe tu correo, usuario o móvil.';return}
+  m.textContent='Enviando…';let email=id;if(!id.includes('@')){const ph=normPhone(id);const{data}=await sb.rpc('login_email',{identifier:ph||id.toLowerCase().replace(/^@/,'')});email=data||''}
+  if(email){const{error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:SITE});if(error&&/rate|seconds/i.test(error.message)){m.textContent='Has pedido varios enlaces seguidos. Espera un minuto y vuelve a intentarlo.';return}}
+  m.textContent='Si hay una cuenta con ese dato, te hemos enviado un correo con un enlace para crear una contraseña nueva. Mira también en spam.'});
+function showPwModal(){$('#pwmodal').hidden=false;$('#pw1').value=$('#pw2').value='';$('#pwerr').textContent='';$('#pw1').focus()}
+$('#pwform').addEventListener('submit',async ev=>{ev.preventDefault();const a=$('#pw1').value,b=$('#pw2').value,er=$('#pwerr');
+  if(a.length<8){er.textContent='Mínimo 8 caracteres.';return}if(a!==b){er.textContent='Las dos contraseñas no coinciden.';return}
+  er.textContent='Guardando…';const{error}=await sb.auth.updateUser({password:a});if(error){er.textContent='No se ha podido cambiar: '+error.message;return}
+  $('#pwmodal').hidden=true;toast('Contraseña cambiada. Ya estás dentro.')});
 async function afterLogin(){const t=sessionStorage.getItem('cc-invite');if(t)await joinFlow(t)}
 async function joinFlow(t){sessionStorage.removeItem('cc-invite');const{data,error}=await sb.rpc('join_group',{t});
   if(error||!data||!data.length){toast(/invalid_invite/.test(error?.message||'')?'Ese enlace de invitación no es válido o ha caducado. Pide uno nuevo.':'No te he podido unir al grupo'+(error?': '+esc(errEs(error)):'.'));return}
@@ -1259,7 +1303,7 @@ $('#pform').addEventListener('submit',async ev=>{ev.preventDefault();const u=use
   if(nw&&nw.length<8){er.textContent='La nueva contraseña debe tener al menos 8 caracteres.';return}
   if(nw){const{error}=await sb.auth.updateUser({password:nw});if(error){er.textContent='No se ha podido cambiar la contraseña: '+error.message;return}}
   let note='Datos guardados.';
-  if(mail!==u.email){const{error}=await sb.auth.updateUser({email:mail},{emailRedirectTo:location.origin+location.pathname});if(error){er.textContent='No se ha podido cambiar el correo: '+error.message;return}note+=` Te hemos enviado un correo a ${esc(mail)} para confirmar el cambio.`}
+  if(mail!==u.email){const{error}=await sb.auth.updateUser({email:mail},{emailRedirectTo:SITE});if(error){er.textContent='No se ha podido cambiar el correo: '+error.message;return}note+=` Te hemos enviado un correo a ${esc(mail)} para confirmar el cambio.`}
   Object.assign(u,{name:n,surname:s,phone:ph});$('#pform').hidden=true;$('#prof').hidden=false;save();toast(note)});
 $('#addg').addEventListener('submit',ev=>{ev.preventDefault();const n=$('#gname').value.trim();if(!n)return;
   const g={id:uid(),name:n,created_by:me,members:[me],concepts:[],expenses:[]};S.groups.push(g);$('#gname').value='';gid=g.id;view='group';save();resetForm();scrollTo(0,0)});
@@ -1316,7 +1360,11 @@ showMics();
   if(h){try{sessionStorage.setItem('cc-invite',h[1])}catch(e){}history.replaceState(null,'',location.pathname+location.search)}
   if(!sb){render();return}
   setSaving(false);
+  let recovering=/type=recovery/.test(AUTHHASH);
+  sb.auth.onAuthStateChange(ev=>{if(ev==='PASSWORD_RECOVERY'){recovering=true;setTimeout(showPwModal,50)}});
   const{data:{session}}=await sb.auth.getSession();
+  if(/type=(signup|email|invite)/.test(AUTHHASH)&&session)setTimeout(()=>toast('Correo confirmado. ¡Bienvenida a Cuentas claras!'),400);
+  if(recovering&&session)setTimeout(showPwModal,60);
   if(session){authUid=session.user.id;await loadAll();await afterLogin()}else{render();if(sessionStorage.getItem('cc-invite'))$('#lmsg').textContent='Te han invitado a un grupo: entra o crea tu cuenta y te uniremos automáticamente.'}
   sb.auth.onAuthStateChange((ev)=>{if(ev==='SIGNED_OUT'){$('#lpanel').hidden=false;$('#rpanel').hidden=true;me='';authUid='';S={users:[],groups:[],personal:[]};SNAP=new Map();CLAIM=[];F=null;render()}});
   addEventListener('hashchange',()=>{const m=location.hash.match(/^#unirse-([a-f0-9]{16,80})$/);if(!m)return;history.replaceState(null,'',location.pathname+location.search);
