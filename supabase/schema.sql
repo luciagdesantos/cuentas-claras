@@ -29,6 +29,9 @@ create table if not exists public.person_private (
   name_mode  text not null default 'contact' check (name_mode in ('contact','real'))
 );
 
+-- (añadido) categorías propias de cada usuario
+alter table public.person_private add column if not exists categories jsonb not null default '[]'::jsonb;
+
 create table if not exists public.groups (
   id         uuid primary key default gen_random_uuid(),
   name       text not null check (char_length(name) between 1 and 60),
