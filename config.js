@@ -7,5 +7,5 @@ window.CC_CONFIG = {
   url: 'https://fngdsafvrmnoerkaojgt.supabase.co',
   anonKey: 'sb_publishable_leYQSwacZ1iqmjmRTfITPw_9hL08Lcx',
   // Dirección de tu web: aquí llevan los correos de confirmar cuenta y de cambiar contraseña
-  siteUrl: 'https://luciagdesantos.github.io/cuentas-claras/'
+  siteUrl:'https://cuentas-claras-cc.netlify.app/'
 };
