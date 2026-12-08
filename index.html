@@ -217,7 +217,7 @@ legend{font-size:14px;font-weight:700;padding:0 6px}
       <form id="f" novalidate>
         <div class="row2">
           <label>Concepto<select id="fcon"></select></label>
-          <label>Categoría <small class="sug" id="fsug"></small><select id="fcat"></select><input id="fcatnew" placeholder="Nombre de la categoría" maxlength="30" hidden></label>
+          <div><span class="lbl">Categoría <small class="sug" id="fsug"></small></span><div class="catsel"><select id="fcat" aria-label="Categoría"></select><button type="button" class="plus sm" data-newcat="f" title="Crear categoría nueva" aria-label="Crear categoría nueva">+</button></div><input id="fcatnew" placeholder="Nombre de la categoría nueva" maxlength="30" hidden></div>
         </div>
         <label id="fcnewl">Nombre del concepto nuevo<input id="fcnew" placeholder="Alojamiento, cenas…" maxlength="40"></label>
         <div class="row2">
@@ -330,7 +330,10 @@ legend{font-size:14px;font-weight:700;padding:0 6px}
 .dc1{font:800 17px "Red Hat Display",sans-serif;fill:var(--ink)}.dc2{font:500 11px "Red Hat Text",sans-serif;fill:var(--mute)}
 .lg2{display:grid;gap:4px}
 .lg2 button{display:grid;grid-template-columns:14px minmax(0,1fr) auto 3.2em;gap:8px;align-items:center;text-align:left;background:none;border-color:transparent;min-height:38px;padding:0 8px;font-weight:500;font-size:15px}
-.lg2 button[aria-pressed=true]{border-color:var(--ink)}.lg2 button.dim{opacity:.45}
+.lg2 button[aria-pressed=true]{border-color:var(--ink)}
+.catsel{display:flex;gap:6px;align-items:center}.catsel select{flex:1}.plus.sm{width:36px;height:36px;font-size:20px;flex:none}
+#fcatnew,#qcatnew,.ied [name=catnew]{margin-top:6px}
+.cedit{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:8px;align-items:center;padding:0 8px}.cedit i{width:14px;height:14px;border-radius:4px}.cedit input{min-height:38px;padding:4px 10px;font-size:15px}.cedit button{min-height:38px;padding:0 12px}.lg2 button.dim{opacity:.45}
 .lg2 i{width:14px;height:14px;border-radius:4px}.lg2 .a{font-weight:700;white-space:nowrap}.lg2 .p{color:var(--mute);text-align:right;font-size:13px}
 .mv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;padding:12px 0;border-top:1px solid var(--line)}
 .mv small{display:block;color:var(--mute);font-size:14px}.mv .r{text-align:right;white-space:nowrap}.mv .r b{font:700 17px "Red Hat Display",sans-serif}
@@ -407,7 +410,7 @@ legend{font-size:14px;font-weight:700;padding:0 6px}
       <form id="qf" class="qf" novalidate>
         <label>Descripción<input id="qdesc" maxlength="80" placeholder="Gasolina, cena…" autocomplete="off"></label>
         <div class="row2"><label>Importe (€)<input id="qamt" type="text" inputmode="decimal" autocomplete="off" data-dec placeholder="0,00" data-ph0></label><label>Fecha<input id="qdate" type="date"></label></div>
-        <div class="row2"><label>Categoría <small class="sug" id="qsug"></small><select id="qcat"></select><input id="qcatnew" placeholder="Nombre de la categoría" maxlength="30" hidden></label><label>Dónde va<select id="qdest"></select></label></div>
+        <div class="row2"><div><span class="lbl">Categoría <small class="sug" id="qsug"></small></span><div class="catsel"><select id="qcat" aria-label="Categoría"></select><button type="button" class="plus sm" data-newcat="q" title="Crear categoría nueva" aria-label="Crear categoría nueva">+</button></div><input id="qcatnew" placeholder="Nombre de la categoría nueva" maxlength="30" hidden></div><label>Dónde va<select id="qdest"></select></label></div>
         <label id="qpartl" hidden>¿Qué parte es del grupo? (€) <small>· vacío = todo; el resto va a tus gastos generales</small><input id="qpart" type="text" inputmode="decimal" autocomplete="off" data-dec placeholder="Todo"></label>
         <p class="err" id="qerr"></p>
         <button type="submit" class="pri">Añadir gasto</button>
@@ -441,7 +444,7 @@ legend{font-size:14px;font-weight:700;padding:0 6px}
   </div>
   <div class="panel wide">
     <div class="lh"><h2>¿En qué se va tu dinero?</h2><button type="button" class="ghost" id="mclear" hidden>Quitar filtro</button></div>
-    <p class="hint">Pulsa una categoría o un grupo para filtrar. Tu gasto real ya descuenta lo que te devuelven los demás.</p>
+    <p class="hint">Pulsa una categoría o un grupo para filtrar, y haz doble clic en una categoría para renombrarla. Tu gasto real ya descuenta lo que te devuelven los demás.</p>
     <details class="catbox" id="catbox"><summary>Gestionar categorías</summary><div id="catmgr"></div></details>
     <div id="catrev"></div>
     <div class="donuts">
@@ -628,7 +631,7 @@ async function loadAll(){if(!sb)return;
 /* tiempo real: si otro miembro cambia algo, recargo (sin pisar lo que estés escribiendo) */
 let rlT=null,rlPending=false;
 function scheduleReload(){rlPending=true;clearTimeout(rlT);rlT=setTimeout(tryReload,800)}
-function busy(){const a=document.activeElement;return INL||ALED||(a&&a.closest&&a.closest('form')&&/INPUT|SELECT|TEXTAREA/.test(a.tagName))}
+function busy(){const a=document.activeElement;return INL||ALED||CATED||(a&&a.closest&&a.closest('form')&&/INPUT|SELECT|TEXTAREA/.test(a.tagName))}
 async function tryReload(){if(!rlPending||!me)return;if(busy()){rlT=setTimeout(tryReload,2500);return}rlPending=false;await syncing;await loadAll()}
 
 function render(){
@@ -688,7 +691,7 @@ let INL=null;
 function inlineHTML(e,k){const g=k==='g'?G():null,opt=(v,l,s)=>`<option value="${esc(v)}"${v===s?' selected':''}>${esc(l)}</option>`;
   return `<form class="ied" data-k="${k}" data-id="${esc(e.id)}" novalidate>
     <div class="row2"><label>Descripción<input name="desc" value="${esc(e.desc)}" maxlength="80"></label><label>Importe (€)<input name="amount" type="text" inputmode="decimal" autocomplete="off" value="${esc(fin(e.amount))}"></label></div>
-    <div class="row2"><label>Fecha<input name="date" type="date" value="${esc(e.date||'')}"></label>${e.kind==='inc'?'<span></span>':`<label>Categoría<select name="cat">${allCats().map(([c,n])=>opt(c,n,catKey(e.cat))).join('')}</select></label>`}</div>
+    <div class="row2"><label>Fecha<input name="date" type="date" value="${esc(e.date||'')}"></label>${e.kind==='inc'?'<span></span>':`<div><span class="lbl">Categoría</span><div class="catsel"><select name="cat" aria-label="Categoría">${catOpts(e.cat,true)}</select><button type="button" class="plus sm" data-newcat="i" title="Crear categoría nueva" aria-label="Crear categoría nueva">+</button></div><input name="catnew" placeholder="Nombre de la categoría nueva" maxlength="30" hidden></div>`}</div>
     ${g?`<div class="row2"><label>Pagado por<select name="payer">${g.members.filter(id=>!(e.hidden||[]).includes(id)).map(id=>opt(id,uName(id)+(id===me?' (tú)':''),e.payer)).join('')}</select></label><label>Concepto<select name="concept">${g.concepts.filter(c=>conceptVisible(g,c)||c.id===e.concept).map(c=>opt(c.id,c.name,e.concept)).join('')}</select></label></div>`:''}
     <p class="err" data-ierr></p>
     <div class="acts"><button type="submit" class="pri">Guardar</button><button type="button" class="ghost" data-act="icancel">Cancelar</button>${g?`<button type="button" class="ghost" data-act="edit" data-id="${esc(e.id)}" title="Cambiar el reparto o a quién se oculta">Más opciones</button>`:''}</div>
@@ -700,7 +703,8 @@ document.addEventListener('dblclick',ev=>{if(ev.target.closest('.ied,button,inpu
   const p=ev.target.closest('[data-pid2]');if(p){window.getSelection()?.removeAllRanges();startInline('p',p.dataset.pid2)}});
 document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&INL&&ev.target.closest('.ied'))stopInline()});
 document.addEventListener('submit',ev=>{const f=ev.target.closest('.ied');if(!f)return;ev.preventDefault();
-  const er=f.querySelector('[data-ierr]'),desc=f.desc.value.trim(),amount=Math.round(num(f.amount.value)*100)/100,date=f.date.value||today(),cat=catKey(f.cat?f.cat.value:'otros');
+  const er=f.querySelector('[data-ierr]'),desc=f.desc.value.trim(),amount=Math.round(num(f.amount.value)*100)/100,date=f.date.value||today();
+  let cat=catKey(f.cat?f.cat.value:'otros');if(f.cat&&f.cat.value===NEWCAT){cat=addCat(f.catnew.value);if(!cat){er.textContent='Escribe el nombre de la categoría nueva.';f.catnew.focus();return}}
   if(!desc){er.textContent='Escribe una descripción.';return}if(amount<=0){er.textContent='Pon un importe mayor que cero.';return}
   if(f.dataset.k==='p'){const e=S.personal.find(x=>x.id===f.dataset.id&&x.owner===me);if(e)Object.assign(e,{desc,amount,date},e.kind==='inc'?{}:{cat})}
   else{const g=G(),e=g.expenses.find(x=>x.id===f.dataset.id);if(!e)return;
@@ -761,7 +765,7 @@ function donut(id,items,center,sel,kind){
   const segs=live.map(i=>{const len=i.val/tot*C,gap=live.length>1?2:0;
     const s=`<circle class="seg2${sel&&sel!==i.key?' dim':''}" r="${R}" cx="90" cy="90" fill="none" style="stroke:${i.col}" stroke-width="28" stroke-dasharray="${Math.max(len-gap,.5).toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 90 90)" data-${kind}="${esc(i.key)}" data-tip="${esc(i.label)}: ${fm(i.val)} (${Math.round(i.val/tot*100)} %)"></circle>`;off+=len;return s}).join('');
   $(id).innerHTML=`<svg viewBox="0 0 180 180" role="img" aria-label="${esc(center)}: ${fm(tot)}"><circle r="${R}" cx="90" cy="90" fill="none" style="stroke:var(--soft)" stroke-width="28"/>${segs}<text x="90" y="92" text-anchor="middle" class="dc1">${fm(tot)}</text><text x="90" y="110" text-anchor="middle" class="dc2">${esc(center)}</text></svg>
-    <div class="lg2">${items.map(i=>`<button type="button" data-${kind}="${esc(i.key)}" aria-pressed="${sel===i.key}" class="${sel&&sel!==i.key?'dim':''}"${i.val?'':' disabled'}><i style="background:${i.col}"></i><span>${esc(i.label)}</span><span class="a">${fm(i.val)}</span><span class="p">${Math.round(i.val/tot*100)} %</span></button>`).join('')}</div>`;
+    <div class="lg2">${items.map(i=>`<button type="button" data-${kind}="${esc(i.key)}" aria-pressed="${sel===i.key}" class="${sel&&sel!==i.key||!i.val?'dim':''}"${kind==='cat'&&i.key!=='otros'?' title="Doble clic para renombrar"':''}><i style="background:${i.col}"></i><span>${esc(i.label)}</span><span class="a">${fm(i.val)}</span><span class="p">${Math.round(i.val/tot*100)} %</span></button>`).join('')}</div>`;
 }
 function renderMe(){
   const gs=myGroups();
@@ -814,13 +818,17 @@ function renderMe(){
     if(r.kind==='out')return `<div class="mv"><div><b>Pago a ${esc(uName(e.to))}</b><small>${esc(fdate(e.date))} · ${esc(r.g.name)}</small></div><div class="r"><b>−${fm(r.amt)}</b></div></div>`;
     return `<div class="mv"><div><b>${esc(e.desc)}</b><small>${esc(fdate(e.date))} · ${esc(r.g.name)} · ${esc(cName(r.g,e.concept))}</small><small class="ctag"><i style="background:${catCol(r.cat)}"></i>${esc(catName(r.cat))}</small></div><div class="r"><b>${fm(r.share)}</b><small>${r.paid?'pagaste '+fm(r.paid):'pagó '+esc(uName(e.payer))}</small></div></div>`}).join('')+(L.length>80?`<p class="hint">Mostrando los 80 más recientes de ${L.length}.</p>`:'')
     :'<p class="empty">No hay movimientos con estos filtros.</p>';
+  if(CATED){const b=[...document.querySelectorAll('#dcat .lg2 button')].find(x=>x.dataset.cat===CATED);
+    if(b){b.outerHTML=`<form class="cedit" data-cedit="${esc(CATED)}"><i style="background:${catCol(CATED)}"></i><input value="${esc(catName(CATED))}" maxlength="30" aria-label="Nuevo nombre de la categoría"><button type="submit" class="pri">OK</button></form>`;const i=$('.cedit input');i.focus();i.select()}else CATED=''}
 }
 $('#vMe').addEventListener('click',ev=>{const t=ev.target.closest('[data-per],[data-mode2],[data-gran],[data-gk],[data-cat],[data-grp],#mclear');if(!t)return;
   if(t.dataset.per){M.per=t.dataset.per;M.key=M.per==='all'?'':pkey(today(),M.per)}
   else if(t.dataset.mode2)M.mode=t.dataset.mode2;
   else if(t.dataset.gran)M.gran=t.dataset.gran;
   else if(t.dataset.gk){M.per=M.gran;M.key=t.dataset.gk}
-  else if(t.dataset.cat)M.cat=M.cat===t.dataset.cat?'':t.dataset.cat;
+  else if(t.dataset.cat){const now=Date.now(),k=t.dataset.cat,inLeg=!!t.closest('#dcat .lg2');
+    if(inLeg&&k!=='otros'&&catPrev&&catPrev.k===k&&now-catPrev.t<500){M.cat=catPrev.prev;catPrev=null;CATED=k;window.getSelection()?.removeAllRanges();$('#tip').hidden=true;renderMe();return}
+    catPrev={k,t:now,prev:M.cat};M.cat=M.cat===k?'':k}
   else if(t.dataset.grp){if(t.dataset.grp==='__other')return;M.grp=M.grp===t.dataset.grp?'':t.dataset.grp}
   else if(t.id==='mclear'){M.cat='';M.grp=''}
   $('#tip').hidden=true;renderMe()});
@@ -869,7 +877,20 @@ function catTerms(k){const n=norm(catName(k)),ws=n.split(/[^a-z0-9ñ&]+/).filter
   return[...t]}
 function catMatch(k,text){const t=' '+norm(text)+' ',terms=catTerms(k);return terms.some(w=>w.length<5?new RegExp('[^a-z0-9ñ]'+w.replace(/[.*+?^${}()|[\]\\&]/g,'\\$&')+'[^a-z0-9ñ]').test(t):t.includes(w))}
 /* revisión de gastos al crear categorías */
-let REV=null;
+function openNewCat(sel,inp){sel.value=NEWCAT;inp.hidden=false;inp.focus()}
+document.addEventListener('click',ev=>{const b=ev.target.closest('[data-newcat]');if(!b)return;const w=b.dataset.newcat;
+  if(w==='f'){F.cat=NEWCAT;F.catManual=true;$('#fsug').textContent='';openNewCat($('#fcat'),$('#fcatnew'))}
+  else if(w==='q'){Q.manual=true;$('#qsug').textContent='';openNewCat($('#qcat'),$('#qcatnew'))}
+  else{const f=b.closest('.ied');openNewCat(f.cat,f.catnew)}});
+document.addEventListener('change',ev=>{const s=ev.target;if(s.name==='cat'&&s.closest('.ied')){const i=s.closest('.ied').catnew;i.hidden=s.value!==NEWCAT;if(!i.hidden)i.focus()}});
+let REV=null,CATED='',catPrev=null;
+function endCatEdit(save_){const f=$('.cedit');if(!f||!CATED)return;const k=CATED,v=f.querySelector('input').value;CATED='';
+  if(!save_||v.trim()===catName(k)){renderMe();return}
+  const r=renameCat(k,v);if(r){toast(esc(r));renderMe();return}
+  save();const items=reviewFor(k);if(items.length)openReview({title:`Con el nombre «${catName(k)}», ${items.length} ${items.length===1?'gasto encaja':'gastos encajan'} ahí`,items,empty:''})}
+document.addEventListener('submit',ev=>{if(!ev.target.closest('.cedit'))return;ev.preventDefault();endCatEdit(true)});
+document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&ev.target.closest('.cedit'))endCatEdit(false)});
+document.addEventListener('focusout',ev=>{const f=ev.target.closest&&ev.target.closest('.cedit');if(f&&!f.contains(ev.relatedTarget))setTimeout(()=>{if($('.cedit')&&!$('.cedit').contains(document.activeElement))endCatEdit(true)},0)});
 function myEditable(){const L=[];
   for(const e of S.personal)if(e.owner===me&&e.kind!=='inc')L.push({ref:'p:'+e.id,e,where:'Personal',text:e.desc});
   for(const g of myGroups())for(const e of vis(g))if(e.type!=='pago'&&e.payer===me)L.push({ref:'g:'+g.id+':'+e.id,e,where:g.name,text:e.desc+' '+cName(g,e.concept)});
