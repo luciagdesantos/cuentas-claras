@@ -40,6 +40,11 @@ input,select{min-height:44px;padding:8px 12px;border:1px solid var(--line);borde
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 <script src="config.js"></script>
+<script>
+/* Si la web se abre desde la dirección antigua de GitHub y en config.js hay otra dirección, redirige allí (conservando enlaces de invitación y de correo). */
+(function(){try{var t=(window.CC_CONFIG&&window.CC_CONFIG.siteUrl)||'';
+  if(/\.github\.io$/i.test(location.hostname)&&/^https:\/\//i.test(t)&&!/github\.io/i.test(t)){location.replace(t.replace(/\/?$/,'/')+location.search+location.hash)}}catch(e){}})();
+</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 </head>
 <body>
