@@ -320,6 +320,8 @@ legend{font-size:14px;font-weight:700;padding:0 6px}
 .col.two i{width:min(46%,18px)}.col i.inc{background:#008a17}.col.on i{opacity:1}
 .mleg{display:flex;gap:16px;font-size:13px;color:var(--mute);margin-top:8px}.mleg span{display:flex;align-items:center;gap:6px}.mleg i{width:12px;height:12px;border-radius:3px;background:var(--bar)}.mleg i.inc{background:#008a17}
 .lh #mgran button{flex:none;padding:0 12px}
+.cpv{margin:10px 0}.cpv input{font:13px ui-monospace,monospace;min-height:40px}.cpv input.secret{color:var(--mag)}
+.steps{padding-left:22px;line-height:1.6}.steps li{margin:6px 0}.steps code{background:var(--soft);padding:1px 6px;border-radius:6px}
 .mtools{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0 4px}.mtools input{flex:1 1 260px}.mtools .seg{flex:0 1 auto}.mtools .seg button{flex:none;min-height:40px;font-size:13px}
 .pager{display:flex;justify-content:center;align-items:center;gap:14px;margin-top:14px;font-size:14px}.pager:empty{display:none}.pager button{min-height:40px}.col:hover i{opacity:.85}
 .col em{position:absolute;bottom:calc(var(--h) + 4px);font:700 12px "Red Hat Text",sans-serif;font-style:normal;white-space:nowrap}
@@ -381,6 +383,11 @@ legend{font-size:14px;font-weight:700;padding:0 6px}
       <p class="err" id="perr"></p>
       <div class="acts"><button type="submit" class="pri">Guardar datos</button><button type="button" class="ghost" id="pcancel">Cancelar</button></div>
     </form>
+  </div>
+  <div class="panel wide" style="margin:0 auto 20px" id="wallet">
+    <h2>Apple Pay: tus pagos se apuntan solos</h2>
+    <p class="hint">Con un atajo del iPhone, cada vez que pagues con Apple Pay (iPhone o Apple Watch) el gasto entra solo en tus gastos generales y la app le pone la categoría que ha aprendido. Los pagos con la tarjeta física o por internet no pasan por aquí: para esos usa «Importar extracto».</p>
+    <div id="wbox"></div>
   </div>
   <div class="fl">
     <div class="seg" role="group" aria-label="Periodo" id="mper">
@@ -632,14 +639,19 @@ async function loadAll(){if(!sb)return;
   me=(pe.find(p=>p.auth_id===authUid)||{}).id||'';const priv=pp.find(x=>x.person_id===me)||{};
   S={users:pe.map(p=>({id:p.id,name:p.name,surname:p.surname||'',phone:p.phone||'',username:p.username||'',acct:!!p.auth_id})),groups:[],personal:[]};
   const mu=user(me);
-  if(mu){mu.email=priv.email||'';{const pc=('categories' in priv)?priv.categories:(()=>{try{const x=JSON.parse(ls.get('cc-cats-'+me)||'null');return x&&!Array.isArray(x)&&'rules' in x?{v:2,...x}:{v:2,list:x}}catch(e){return null}})();if(pc&&pc.list===null)pc.list=undefined;mu.catRules=(pc&&pc.rules&&typeof pc.rules==='object')?pc.rules:{};mu.catList=pc&&Array.isArray(pc.list)?pc.list.filter(c=>c&&typeof c.k==='string'&&typeof c.n==='string'):Array.isArray(pc)&&pc.length?[...DEFCATS(),...pc.filter(x=>typeof x==='string').map(n=>({k:n,n}))]:null}mu.nameMode=priv.name_mode||'contact';mu.aliases=Object.fromEntries(al.filter(a=>a.owner===me).map(a=>[a.target,a.alias]));
+  if(mu){mu.email=priv.email||'';mu.walletOn=!!priv.wallet_token_hash;{const pc=('categories' in priv)?priv.categories:(()=>{try{const x=JSON.parse(ls.get('cc-cats-'+me)||'null');return x&&!Array.isArray(x)&&'rules' in x?{v:2,...x}:{v:2,list:x}}catch(e){return null}})();if(pc&&pc.list===null)pc.list=undefined;mu.catRules=(pc&&pc.rules&&typeof pc.rules==='object')?pc.rules:{};mu.catList=pc&&Array.isArray(pc.list)?pc.list.filter(c=>c&&typeof c.k==='string'&&typeof c.n==='string'):Array.isArray(pc)&&pc.length?[...DEFCATS(),...pc.filter(x=>typeof x==='string').map(n=>({k:n,n}))]:null}mu.nameMode=priv.name_mode||'contact';mu.aliases=Object.fromEntries(al.filter(a=>a.owner===me).map(a=>[a.target,a.alias]));
     mu.budgets=bu.filter(b=>b.owner===me).map(b=>({id:b.id,name:b.name,type:b.type,from:b.from_date||'',to:b.to_date||'',cats:b.cats||[],total:cents(b.total),lim:Object.fromEntries(Object.entries(b.lim||{}).map(([k,v])=>[k,cents(v)]))}))}
   S.groups=gr.sort((a,b)=>String(a.created_at).localeCompare(String(b.created_at))).map(g=>({id:g.id,name:g.name,created_by:g.created_by,members:gm.filter(m=>m.group_id===g.id).map(m=>m.person_id),
     concepts:co.filter(c=>c.group_id===g.id).map(c=>({id:c.id,name:c.name})),
     expenses:ex.filter(e=>e.group_id===g.id).map(e=>{const o={id:e.id,concept:e.concept_id,desc:e.descr,amount:Number(e.amount),payer:e.payer,date:e.date,mode:e.mode,shares:e.shares||{},hidden:e.hidden||[],cat:e.cat,created_by:e.created_by};if(e.cat_manual)o.catManual=true;
       if(e.kind==='pago'){o.type='pago';o.to=e.to_person}if(e.src)o.src=e.src;return o})}));
   S.personal=pr.filter(p=>p.owner===me).map(p=>{const o={id:p.id,owner:p.owner,kind:p.kind,desc:p.descr,amount:Number(p.amount),date:p.date,cat:p.cat};if(p.src)o.src=p.src;if(p.cat_manual)o.catManual=true;return o});
-  SNAP=flatten();LM=null;setSaving(false);render();if(view==='group'&&G()&&!F)resetForm()}
+  SNAP=flatten();LM=null;setSaving(false);
+  {let seen=[];try{seen=JSON.parse(ls.get('cc-ap-'+me)||'[]')}catch(e){}const ap=S.personal.filter(p=>p.src==='applepay');let ch=false;
+    for(const p of ap)if(catKey(p.cat)==='otros'&&!p.catManual){const c=predict(p.desc,p.desc);if(c!=='otros'){p.cat=c;ch=true}}
+    const nw=ap.filter(p=>!seen.includes(p.id));if(seen.length&&nw.length)setTimeout(()=>toast(`${nw.length===1?'Ha entrado 1 pago':'Han entrado '+nw.length+' pagos'} de Apple Pay.`),300);
+    ls.set('cc-ap-'+me,JSON.stringify(ap.map(p=>p.id).slice(-500)));if(ch)setTimeout(save,0)}
+  render();if(view==='group'&&G()&&!F)resetForm()}
 /* tiempo real: si otro miembro cambia algo, recargo (sin pisar lo que estés escribiendo) */
 let rlT=null,rlPending=false;
 function scheduleReload(){rlPending=true;clearTimeout(rlT);rlT=setTimeout(tryReload,800)}
@@ -820,7 +832,7 @@ function renderMe(){
   $('#mcmp').innerHTML=`${cap(W[0])} llevas <b>${fm(cur)}</b>${d===null?'':`, <b class="${d>0?'neg':'pos'}">${d>0?'+':''}${d} %</b> que ${W[1]}`}. Media ${M.gran==='year'?'anual':M.gran==='month'?'de los últimos 12 meses':'de las últimas 12 semanas'}: ${fm(avg)}.${balTxt}`;
   /* estado */
   $('#mstat').innerHTML=gs.length?gs.map(g=>{const x=balances(g,vis(g))[me]||0;return `<div class="gst"><button class="ghost" style="min-height:36px;padding:0 8px" data-act="open" data-id="${esc(g.id)}">${esc(g.name)} →</button><b class="${x<0?'neg':'pos'}">${sg(x)}</b></div>`}).join(''):'<p class="empty">Aún no estás en ningún grupo.</p>';
-  renderBudget(rows);fillQuick();renderProfile();renderCatMgr();renderReview();
+  renderBudget(rows);fillQuick();renderProfile();renderWallet();renderCatMgr();renderReview();
   /* roscos */
   const pr=rows.filter(r=>r.kind==='exp'&&inP(r));
   donut('#dcat',allCats().map(([k,n])=>({key:k,label:n,col:catCol(k),val:sum(pr.filter(r=>inG(r)&&r.cat===k),val)})),M.mode==='share'?'gasto real':'pagado',M.cat,'cat');
@@ -846,7 +858,7 @@ function renderMoves(){const q=norm(MS.q.trim()),words=q.split(/\s+/).filter(Boo
   $('#mlist').innerHTML=pg.length?pg.map(r=>{const e=r.e;
     if(r.pers){if(INL&&INL.k==='p'&&INL.id===e.id)return inlineHTML(e,'p');const d=`<span class="mvb"><button class="pen" data-act="iedit" data-k="p" data-id="${esc(e.id)}" aria-label="Editar ${esc(e.desc)}"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75L3 17.25Zm17.7-10.2a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83Z"/></svg></button><button class="del" data-act="delper" data-id="${esc(e.id)}">${armed===e.id?'¿Seguro? Borrar':'Borrar'}</button></span>`;
       if(r.kind==='in')return `<div class="mv" data-pid2="${esc(e.id)}" title="Doble clic para editar"><div><b class="pos">Ingreso: ${esc(e.desc)}</b><small>${esc(fdate(e.date))} · Personal${e.src==='banco'?' · extracto':''}</small>${d}</div><div class="r"><b class="pos">+${fm(r.amt)}</b></div></div>`;
-      return `<div class="mv" data-pid2="${esc(e.id)}" title="Doble clic para editar"><div><b>${esc(e.desc)}</b><small>${esc(fdate(e.date))} · Personal${e.src==='banco'?' · extracto':''}</small><small class="ctag"><i style="background:${catCol(r.cat)}"></i>${esc(catName(r.cat))}</small>${d}</div><div class="r"><b>${fm(r.share)}</b></div></div>`}
+      return `<div class="mv" data-pid2="${esc(e.id)}" title="Doble clic para editar"><div><b>${esc(e.desc)}</b><small>${esc(fdate(e.date))} · Personal${e.src==='banco'?' · extracto':e.src==='applepay'?' · Apple Pay':''}</small><small class="ctag"><i style="background:${catCol(r.cat)}"></i>${esc(catName(r.cat))}</small>${d}</div><div class="r"><b>${fm(r.share)}</b></div></div>`}
     if(r.kind==='in')return `<div class="mv"><div><b class="pos">Ingreso de ${esc(uName(e.payer))}</b><small>${esc(fdate(e.date))} · ${esc(r.g.name)}</small></div><div class="r"><b class="pos">+${fm(r.amt)}</b></div></div>`;
     if(r.kind==='out')return `<div class="mv"><div><b>Pago a ${esc(uName(e.to))}</b><small>${esc(fdate(e.date))} · ${esc(r.g.name)}</small></div><div class="r"><b>−${fm(r.amt)}</b></div></div>`;
     return `<div class="mv"><div><b>${esc(e.desc)}</b><small>${esc(fdate(e.date))} · ${esc(r.g.name)} · ${esc(cName(r.g,e.concept))}</small><small class="ctag"><i style="background:${catCol(r.cat)}"></i>${esc(catName(r.cat))}</small></div><div class="r"><b>${fm(r.share)}</b><small>${r.paid?'pagaste '+fm(r.paid):'pagó '+esc(uName(e.payer))}</small></div></div>`}).join('')
@@ -926,6 +938,8 @@ function learnCat(desc,cat,keepRef){cat=catKey(cat);const k=exactKey(desc);if(!k
   u.catRules={...(u.catRules||{}),[k]:cat};const undo=[];
   for(const x of myEditable()){if(x.ref===keepRef)continue;const e=refObj(x.ref);if(!e||e.catManual||catKey(e.cat)===cat)continue;if(exactKey(e.desc)===k){undo.push([x.ref,e.cat]);e.cat=cat}}
   if(undo.length){UNDO=undo;setTimeout(()=>toast(`He pasado también ${undo.length} ${undo.length===1?'gasto con el mismo nombre':'gastos con el mismo nombre'} a <b>${esc(catName(cat))}</b>. <button type="button" class="lnk" data-act="undocat" style="color:inherit">Deshacer</button>`),30)}}
+document.addEventListener('click',ev=>{const b=ev.target.closest('[data-copy]');if(!b)return;const v=b.dataset.copy;
+  (navigator.clipboard?navigator.clipboard.writeText(v):Promise.reject()).then(()=>{b.textContent='Copiado';setTimeout(()=>b.textContent='Copiar',1500)},()=>{const i=b.parentElement.querySelector('input');if(i)i.select()})});
 let REV=null,CATED='',catPrev=null;
 function endCatEdit(save_){const f=$('.cedit');if(!f||!CATED)return;const k=CATED,v=f.querySelector('input').value;CATED='';
   if(!save_||v.trim()===catName(k)){renderMe();return}
@@ -1284,6 +1298,9 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('[data-act]');i
   if(a==='icancel'){stopInline();return}
   if(a==='aled'){ALED=id;renderGroup();const i=document.querySelector('[data-aled] input');if(i){i.focus();i.select()}return}
   if(a==='undocat'){if(UNDO){for(const[r,c]of UNDO){const e=refObj(r);if(e)e.cat=c}UNDO=null;save();toast('Hecho: los he dejado como estaban.')}return}
+  if(a==='wgen'){(async()=>{const{data,error}=await sb.rpc('set_wallet_token');if(error){toast('No se ha podido generar el código: '+esc(errEs(error))+'. ¿Has ejecutado el último schema.sql en Supabase?');return}WTOKEN=data;user(me).walletOn=true;renderWallet()})();return}
+  if(a==='wrevoke'){if(!arm('wrevoke'))return;(async()=>{await sb.rpc('revoke_wallet_token');user(me).walletOn=false;WTOKEN='';renderWallet();toast('Apple Pay desconectado: el atajo ya no podrá añadir gastos.')})();return}
+  if(a==='wdone'){WTOKEN='';renderWallet();return}
   if(a==='bizum'){bizum(b.dataset.t,+b.dataset.a);return}
   if(a==='me'){view='me';armed='';render();scrollTo(0,0);return}
   if(a==='open'){gid=id;view='group';armed='';$('#monly').checked=false;render();resetForm();scrollTo(0,0);return}
@@ -1357,6 +1374,22 @@ function downloadData(){const u=user(me);if(!u)return;
     como_llamas_a_los_demas:Object.fromEntries(Object.entries(u.aliases||{}).map(([k,v])=>[fullName(user(k))||k,v]))};
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download='mis-datos-cuentas-claras.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
 /* perfil */
+let WTOKEN='';
+function renderWallet(){const u=user(me),el=$('#wbox');if(!u||!el)return;const url=(CFG.url||'').replace(/\/$/,'')+'/rest/v1/rpc/add_wallet_tx';
+  const cp=(lbl,val,secret)=>`<div class="cpv"><span class="lbl">${lbl}</span><div class="pp" style="margin:0"><input readonly value="${esc(val)}" onclick="this.select()"${secret?' class="secret"':''}><button type="button" data-copy="${esc(val)}">Copiar</button></div></div>`;
+  if(!WTOKEN){el.innerHTML=`<div class="pp" style="flex-wrap:wrap"><button type="button" class="pri" data-act="wgen">${u.walletOn?'Generar un código nuevo':'Configurar Apple Pay'}</button>${u.walletOn?'<button type="button" class="ghost" data-act="wrevoke">Desconectar</button>':''}</div>
+    <p class="hint">${u.walletOn?'Ya tienes el atajo conectado. Si generas un código nuevo, el anterior deja de funcionar y tendrás que cambiarlo en el atajo.':'Te daré un código personal y los pasos para crear el atajo. Tardas unos 3 minutos.'}</p>`;return}
+  el.innerHTML=`<p><b>Tu código está listo.</b> Guárdalo solo en el atajo: quien lo tenga puede añadirte gastos (no verlos).</p>
+    ${cp('1 · Dirección (URL)',url)}${cp('2 · Cabecera «apikey»',CFG.anonKey||'')}${cp('3 · Tu código (campo «token»)',WTOKEN,true)}
+    <ol class="steps">
+      <li>En el iPhone abre <b>Atajos</b> → pestaña <b>Automatización</b> → <b>+</b>.</li>
+      <li>Elige <b>Transacción</b>. Marca tus tarjetas de Cartera y elige <b>Ejecutar inmediatamente</b>. Pulsa <b>Siguiente</b> → <b>Nueva automatización en blanco</b>.</li>
+      <li>Añade la acción <b>Obtener contenido de URL</b> y pega la <b>Dirección (1)</b>.</li>
+      <li>Pulsa la flecha de la acción: <b>Método: POST</b>. En <b>Cabeceras</b> añade una con clave <code>apikey</code> y como valor la <b>clave (2)</b>.</li>
+      <li>En <b>Cuerpo de la solicitud</b> elige <b>JSON</b> y añade tres campos de tipo Texto:<br><code>token</code> → tu <b>código (3)</b> · <code>amount</code> → variable <b>Importe</b> · <code>merchant</code> → variable <b>Comercio</b>.</li>
+      <li>Pulsa <b>OK</b>. Paga algo con Apple Pay y mira <b>Tus movimientos</b>: aparecerá con la descripción del comercio.</li>
+    </ol>
+    <div class="pp"><button type="button" class="ghost" data-act="wdone">Hecho, ocultar el código</button></div>`}
 function renderProfile(){const u=user(me);if(!u)return;
   $('#prof').innerHTML=`<span class="av big" aria-hidden="true" style="display:grid;place-items:center">${esc(initials(u))}</span>
     <dl><dt>Nombre</dt><dd><b>${esc(fullName(u))}</b></dd><dt>Usuario</dt><dd>${esc(u.username||'—')}</dd><dt>Móvil</dt><dd>${esc(fmtPhone(u.phone)||'—')}</dd><dt>Correo</dt><dd>${esc(u.email||'—')}</dd></dl>

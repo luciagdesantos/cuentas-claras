@@ -442,7 +442,7 @@ do $$
 declare t text;
 begin
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
-    foreach t in array array['groups','group_members','concepts','expenses','people'] loop
+    foreach t in array array['groups','group_members','concepts','expenses','people','personal'] loop
       if not exists (select 1 from pg_publication_tables
                      where pubname = 'supabase_realtime' and tablename = t) then
         execute format('alter publication supabase_realtime add table public.%I', t);
@@ -450,3 +450,47 @@ begin
     end loop;
   end if;
 end $$;
+
+-- ---------------------------------------------------------------------
+-- 7. Apple Pay / Wallet: un atajo del iPhone apunta cada pago
+-- ---------------------------------------------------------------------
+alter table public.person_private add column if not exists wallet_token_hash text;
+
+-- Genera (o renueva) tu código personal para el atajo. Devuelve el código una sola vez.
+create or replace function public.set_wallet_token() returns text
+language plpgsql security definer set search_path = public, extensions as $$
+declare t text := encode(gen_random_bytes(24), 'hex'); myid uuid := public.me();
+begin
+  if myid is null then raise exception 'not_logged'; end if;
+  insert into person_private(person_id) values (myid) on conflict (person_id) do nothing;
+  update person_private set wallet_token_hash = encode(digest(t, 'sha256'), 'hex') where person_id = myid;
+  return t;
+end $$;
+
+create or replace function public.revoke_wallet_token() returns void
+language sql security definer set search_path = public as $$
+  update person_private set wallet_token_hash = null where person_id = public.me()
+$$;
+
+-- La llama el atajo del iPhone (sin iniciar sesión, solo con tu código).
+create or replace function public.add_wallet_tx(token text, amount text, merchant text default null, card text default null)
+returns text language plpgsql security definer set search_path = public, extensions as $$
+declare pid uuid; a numeric; s text; d text;
+begin
+  if token is null or char_length(token) < 32 then raise exception 'bad_token'; end if;
+  select person_id into pid from person_private where wallet_token_hash = encode(digest(token, 'sha256'), 'hex');
+  if pid is null then raise exception 'bad_token'; end if;
+  -- "12,50 €", "-12.50", "1.234,56 EUR" -> 12.50 / 1234.56
+  s := regexp_replace(coalesce(amount,''), '[^0-9,.-]', '', 'g');
+  if s ~ ',\d{1,2}$' then s := replace(replace(s, '.', ''), ',', '.'); else s := replace(s, ',', ''); end if;
+  a := abs(nullif(s,'')::numeric);
+  if a is null or a <= 0 or a > 100000 then raise exception 'bad_amount'; end if;
+  d := left(coalesce(nullif(trim(merchant),''), 'Pago con Apple Pay'), 120);
+  insert into personal(owner, kind, descr, amount, date, cat, src)
+  values (pid, 'exp', d, round(a,2), (now() at time zone 'Europe/Madrid')::date, 'otros', 'applepay');
+  return 'ok';
+end $$;
+revoke execute on function public.set_wallet_token() from anon;
+revoke execute on function public.revoke_wallet_token() from anon;
+grant execute on function public.set_wallet_token(), public.revoke_wallet_token() to authenticated;
+grant execute on function public.add_wallet_tx(text,text,text,text) to anon, authenticated;
