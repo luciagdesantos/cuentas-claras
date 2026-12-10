@@ -442,13 +442,13 @@ legend{font-size:14px;font-weight:700;padding:0 6px}
     </section>
   </div>
   <div class="panel wide">
-    <div class="lh"><h2>Tus presupuestos</h2></div>
+    <div class="lh"><div class="dh"><h2>Tus presupuestos</h2><button type="button" class="plus" id="bplus" aria-label="Crear presupuesto" title="Crear un presupuesto de lo que quieras">+</button></div></div>
     <p class="hint">Cuentan tu gasto real (lo tuyo en los grupos más tus gastos personales). Puedes pedir una propuesta basada en lo que sueles gastar e ingresar.</p>
-    <div class="btpl" id="btpl">
+    <span class="lbl">Ideas rápidas</span><div class="btpl" id="btpl">
       <button type="button" data-btpl="month">+ Mensual</button><button type="button" data-btpl="year">+ Anual</button><button type="button" data-btpl="xmas">+ Regalos de Navidad</button><button type="button" data-btpl="custom">+ Puntual</button>
     </div>
     <form id="bform" class="bform" hidden novalidate>
-      <div class="row2"><label>Nombre<input id="bname" maxlength="40"></label>
+      <div class="row2"><label>Nombre<input id="bname" maxlength="40" placeholder="Ej.: Gimnasio, Boda de Ana, Verano"></label>
         <div><span class="lbl">Tipo</span><div class="seg" id="btype"><button type="button" data-bt="month">Mensual</button><button type="button" data-bt="year">Anual</button><button type="button" data-bt="custom">Puntual</button></div></div></div>
       <div class="row2" id="bdates"><label>Desde<input type="date" id="bfrom"></label><label>Hasta<input type="date" id="bto"></label></div>
       <div><span class="lbl">Categorías que cuenta <small>(ninguna marcada = todas)</small></span><div class="chips" id="bcats"></div></div>
@@ -1090,7 +1090,7 @@ function renderBudget(rows){
     let pace='';if(b.total&&el>0&&el<1){const u=bSpent(b,rows,'')/b.total;pace=`<p class="hint">Ha pasado el ${Math.round(el*100)} % del periodo y llevas el ${Math.round(u*100)} % del presupuesto${u>el+0.1?': vas por encima del ritmo.':u<el-0.1?': vas bien.':'.'}</p>`}
     else if(el===0)pace='<p class="hint">Todavía no ha empezado.</p>';
     return `<div class="bc"><div class="bh"><div><h3>${esc(b.name)}</h3><small>${BT[b.type]} · ${esc(P.label)}${b.cats?.length?' · '+esc(b.cats.map(catName).join(', ')):''}</small></div><button type="button" data-bedit="${esc(b.id)}">Editar</button></div>${parts.join('')||'<p class="empty">Sin límites todavía. Pulsa Editar.</p>'}${pace}</div>`}).join('')
-    :'<p class="empty">Aún no tienes presupuestos. Crea uno con los botones de arriba.</p>';
+    :'<p class="empty">Aún no tienes presupuestos. Pulsa el + para crear uno de lo que quieras, o usa una idea rápida.</p>';
 }
 let B=null;
 function drawBForm(){
@@ -1150,6 +1150,7 @@ $('#bform').addEventListener('submit',ev=>{ev.preventDefault();readB();const er=
   if(!B.total&&!Object.keys(B.lim).length){er.textContent='Pon al menos un límite, o pulsa «Proponer con mis datos».';return}
   const b={id:B.id||uid(),name:B.name,type:B.type,cats:B.cats,total:B.total,lim:B.lim};if(B.type==='custom'){b.from=B.from;b.to=B.to}
   const L=budgets(),i=L.findIndex(x=>x.id===b.id);if(i>=0)L[i]=b;else L.push(b);$('#bform').hidden=true;B=null;save()});
+$('#bplus').addEventListener('click',()=>{if(!$('#bform').hidden&&B&&!B.id){$('#bform').hidden=true;B=null;return}openB({name:'',type:'month'},0);$('#bname').focus()});
 $('#blist').addEventListener('click',ev=>{const t=ev.target.closest('[data-bedit]');if(!t)return;const b=budgets().find(x=>x.id===t.dataset.bedit);if(b)openB(b,0)});
 
 /* ---------- Bizum ---------- */
@@ -1303,6 +1304,7 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('[data-act]');i
   if(a==='icancel'){stopInline();return}
   if(a==='aled'){ALED=id;renderGroup();const i=document.querySelector('[data-aled] input');if(i){i.focus();i.select()}return}
   if(a==='undocat'){if(UNDO){for(const[r,c]of UNDO){const e=refObj(r);if(e)e.cat=c}UNDO=null;save();toast('Hecho: los he dejado como estaban.')}return}
+  if(a==='wtest'){walletTest();return}
   if(a==='wgen'){(async()=>{const{data,error}=await sb.rpc('set_wallet_token');if(error){toast('No se ha podido generar el código: '+esc(errEs(error))+'. ¿Has ejecutado el último schema.sql en Supabase?');return}WTOKEN=data;user(me).walletOn=true;renderWallet()})();return}
   if(a==='wrevoke'){if(!arm('wrevoke'))return;(async()=>{await sb.rpc('revoke_wallet_token');user(me).walletOn=false;WTOKEN='';renderWallet();toast('Apple Pay desconectado: el atajo ya no podrá añadir gastos.')})();return}
   if(a==='wdone'){WTOKEN='';renderWallet();return}
@@ -1382,19 +1384,31 @@ function downloadData(){const u=user(me);if(!u)return;
 let WTOKEN='';
 function renderWallet(){const u=user(me),el=$('#wbox');if(!u||!el)return;const url=(CFG.url||'').replace(/\/$/,'')+'/rest/v1/rpc/add_wallet_tx';
   const cp=(lbl,val,secret)=>`<div class="cpv"><span class="lbl">${lbl}</span><div class="pp" style="margin:0"><input readonly value="${esc(val)}" onclick="this.select()"${secret?' class="secret"':''}><button type="button" data-copy="${esc(val)}">Copiar</button></div></div>`;
-  if(!WTOKEN){el.innerHTML=`<div class="pp" style="flex-wrap:wrap"><button type="button" class="pri" data-act="wgen">${u.walletOn?'Generar un código nuevo':'Configurar Apple Pay'}</button>${u.walletOn?'<button type="button" class="ghost" data-act="wrevoke">Desconectar</button>':''}</div>
+  if(!WTOKEN){el.innerHTML=`<div class="pp" style="flex-wrap:wrap"><button type="button" class="pri" data-act="wgen">${u.walletOn?'Generar un código nuevo':'Configurar Apple Pay'}</button>${u.walletOn?'<button type="button" data-act="wtest">Probar conexión</button><button type="button" class="ghost" data-act="wrevoke">Desconectar</button>':''}</div>
     <p class="hint">${u.walletOn?'Ya tienes el atajo conectado. Si generas un código nuevo, el anterior deja de funcionar y tendrás que cambiarlo en el atajo.':'Te daré un código personal y los pasos para crear el atajo. Tardas unos 3 minutos.'}</p>`;return}
   el.innerHTML=`<p><b>Tu código está listo.</b> Guárdalo solo en el atajo: quien lo tenga puede añadirte gastos (no verlos).</p>
     ${cp('1 · Dirección (URL)',url)}${cp('2 · Cabecera «apikey»',CFG.anonKey||'')}${cp('3 · Tu código (campo «token»)',WTOKEN,true)}
+    <p class="hint">Entre paréntesis, cómo se llama si tienes el iPhone en inglés.</p>
     <ol class="steps">
-      <li>En el iPhone abre <b>Atajos</b> → pestaña <b>Automatización</b> → <b>+</b>.</li>
-      <li>Elige <b>Transacción</b>. Marca tus tarjetas de Cartera y elige <b>Ejecutar inmediatamente</b>. Pulsa <b>Siguiente</b> → <b>Nueva automatización en blanco</b>.</li>
-      <li>Añade la acción <b>Obtener contenido de URL</b> y pega la <b>Dirección (1)</b>.</li>
-      <li>Pulsa la flecha de la acción: <b>Método: POST</b>. En <b>Cabeceras</b> añade una con clave <code>apikey</code> y como valor la <b>clave (2)</b>.</li>
-      <li>En <b>Cuerpo de la solicitud</b> elige <b>JSON</b> y añade tres campos de tipo Texto:<br><code>token</code> → tu <b>código (3)</b> · <code>amount</code> → variable <b>Importe</b> · <code>merchant</code> → variable <b>Comercio</b>.</li>
-      <li>Pulsa <b>OK</b>. Paga algo con Apple Pay y mira <b>Tus movimientos</b>: aparecerá con la descripción del comercio.</li>
+      <li>Abre <b>Atajos</b> <i>(Shortcuts)</i> → pestaña de abajo <b>Automatización</b> <i>(Automation)</i>. Pulsa <b>Nueva automatización</b> <i>(New Automation)</i> en el centro o, si ya tienes alguna, el <b>+</b> de arriba a la derecha.</li>
+      <li>Elige <b>Transacción</b> <i>(Transaction)</i>. Marca tus tarjetas, elige <b>Ejecutar inmediatamente</b> <i>(Run Immediately)</i> → <b>Siguiente</b> <i>(Next)</i> → <b>Nueva automatización en blanco</b> <i>(New Blank Automation)</i>.</li>
+      <li>Añade la acción <b>Obtener contenido de URL</b> <i>(Get Contents of URL)</i>, toca «URL» y pega la <b>dirección (1)</b>.</li>
+      <li>Toca la flecha <b>›</b> de la acción. <b>Método</b> <i>(Method)</i>: <b>POST</b>. En <b>Cabeceras</b> <i>(Headers)</i> → <i>Add new header</i>: clave <code>apikey</code>, valor la <b>clave (2)</b>.</li>
+      <li><b>Cuerpo de la solicitud</b> <i>(Request Body)</i>: <b>JSON</b>. Añade tres campos de tipo <b>Texto</b> <i>(Text)</i>:<br><code>token</code> → pega tu <b>código (3)</b><br><code>amount</code> → toca <b>Entrada del atajo</b> <i>(Shortcut Input)</i>, vuelve a tocarla y elige <b>Importe</b> <i>(Amount)</i><br><code>merchant</code> → igual, eligiendo <b>Comercio</b> <i>(Merchant)</i></li>
+      <li>Pulsa <b>OK</b> <i>(Done)</i>. Antes de cerrar aquí, pulsa <b>Probar conexión</b>. Luego paga algo con Apple Pay y mira <b>Tus movimientos</b>.</li>
     </ol>
+    <div class="pp"><button type="button" data-act="wtest">Probar conexión</button></div>
     <div class="pp"><button type="button" class="ghost" data-act="wdone">Hecho, ocultar el código</button></div>`}
+async function walletTest(){const url=(CFG.url||'').replace(/\/$/,'')+'/rest/v1/rpc/add_wallet_tx',real=!!WTOKEN,M='Prueba de Apple Pay';
+  toast('Probando la conexión…');let r,txt='';
+  try{r=await fetch(url,{method:'POST',headers:{apikey:CFG.anonKey,'Content-Type':'application/json'},body:JSON.stringify({token:WTOKEN||'0'.repeat(48),amount:'0,01 €',merchant:M})});txt=await r.text()}
+  catch(e){toast('No llego al servidor. Revisa tu conexión a internet.');return}
+  if(r.ok){try{await sb.from('personal').delete().eq('owner',me).eq('src','applepay').eq('descr',M)}catch(e){}
+    toast('<b>El servidor funciona con tu código.</b> Si al pagar no aparece el gasto, el fallo está en el atajo: revisa que el método sea POST, que las claves sean <code>token</code>, <code>amount</code> y <code>merchant</code>, y que Importe y Comercio sean variables (burbujas azules).');return}
+  if(/bad_token/.test(txt)){toast(real?'El código no coincide. Pulsa «Generar un código nuevo» y cámbialo en el atajo.':'<b>El servidor está listo.</b> Para probar también tu código, pulsa «Generar un código nuevo», ponlo en el atajo y vuelve a pulsar «Probar conexión».');return}
+  if(r.status===404||/PGRST202|Could not find/i.test(txt)){toast('<b>Falta un paso en Supabase:</b> ejecuta el último <code>schema.sql</code> en el SQL Editor. Sin eso el atajo no tiene dónde apuntar los pagos.');return}
+  if(/bad_amount/.test(txt)){toast('El servidor no entiende el importe. Escríbeme y lo reviso.');return}
+  toast('Ha fallado ('+r.status+'): '+esc(txt.slice(0,160)))}
 function renderProfile(){const u=user(me);if(!u)return;
   $('#prof').innerHTML=`<span class="av big" aria-hidden="true" style="display:grid;place-items:center">${esc(initials(u))}</span>
     <dl><dt>Nombre</dt><dd><b>${esc(fullName(u))}</b></dd><dt>Usuario</dt><dd>${esc(u.username||'—')}</dd><dt>Móvil</dt><dd>${esc(fmtPhone(u.phone)||'—')}</dd><dt>Correo</dt><dd>${esc(u.email||'—')}</dd></dl>
